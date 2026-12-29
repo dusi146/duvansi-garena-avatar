@@ -145,7 +145,32 @@ fun AvatarApp(vm: MainViewModel) {
             shellContent(1f)
         }
 
-        // Global Liquid Glass overlays (Menu, Captcha, Success).
+        // Keep last crop session briefly so exit animation fades smoothly without leaking.
+        var lastCropSession by remember { mutableStateOf(vm.cropSession) }
+        LaunchedEffect(vm.cropSession) {
+            if (vm.cropSession != null) {
+                lastCropSession = vm.cropSession
+            } else {
+                delay(240)
+                lastCropSession = null
+            }
+        }
+
+        // Global Liquid Glass overlays (Crop, Menu, Captcha, Success).
+        GlassModalOverlay(
+            visible = vm.cropSession != null,
+            onDismiss = {},
+        ) {
+            lastCropSession?.let { session ->
+                ImageCropDialogContent(
+                    session = session,
+                    initialCircular = vm.previewCircular,
+                    onCancel = vm::dismissCrop,
+                    onConfirm = vm::confirmCrop,
+                )
+            }
+        }
+
         GlassModalOverlay(
             visible = vm.menuVisible,
             onDismiss = vm::closeMenu,
@@ -768,15 +793,37 @@ private fun AvatarChangerScreen(vm: MainViewModel) {
 
                     Spacer(Modifier.height(22.dp))
 
-                    GlassSecondaryButton(
-                        text = stringResource(
-                            if (vm.imageReady) R.string.action_change_photo else R.string.action_choose_photo,
-                        ),
-                        icon = AppIcons.Photo,
-                        enabled = controlsEnabled,
-                        onClick = launchPicker,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (vm.canRecrop && vm.imageReady) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            GlassSecondaryButton(
+                                text = stringResource(R.string.action_change_photo),
+                                icon = AppIcons.Photo,
+                                enabled = controlsEnabled,
+                                onClick = launchPicker,
+                                modifier = Modifier.weight(1f),
+                            )
+                            GlassSecondaryButton(
+                                text = stringResource(R.string.action_recrop),
+                                icon = AppIcons.Crop,
+                                enabled = controlsEnabled,
+                                onClick = vm::reopenCrop,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    } else {
+                        GlassSecondaryButton(
+                            text = stringResource(
+                                if (vm.imageReady) R.string.action_change_photo else R.string.action_choose_photo,
+                            ),
+                            icon = AppIcons.Photo,
+                            enabled = controlsEnabled,
+                            onClick = launchPicker,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
                     AnimatedVisibility(
                         visible = vm.errorCode != null,

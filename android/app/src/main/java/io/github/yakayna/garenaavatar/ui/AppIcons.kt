@@ -227,6 +227,28 @@ object AppIcons {
         }
     }
 
+    val RotateCw: ImageVector by lazy {
+        strokeIcon("RotateCw") {
+            moveTo(20f, 5.5f); lineTo(20f, 10f); lineTo(15.5f, 10f)
+            moveTo(19.6f, 9.9f)
+            curveTo(18.6f, 6.6f, 15.6f, 4.2f, 12f, 4.2f)
+            curveTo(7.7f, 4.2f, 4.2f, 7.7f, 4.2f, 12f)
+            curveTo(4.2f, 16.3f, 7.7f, 19.8f, 12f, 19.8f)
+            curveTo(15.4f, 19.8f, 18.3f, 17.6f, 19.3f, 14.5f)
+        }
+    }
+
+    val Crop: ImageVector by lazy {
+        strokeIcon("Crop") {
+            moveTo(6.5f, 3.5f); lineTo(6.5f, 15.5f)
+            curveTo(6.5f, 16.6f, 7.4f, 17.5f, 8.5f, 17.5f)
+            lineTo(20.5f, 17.5f)
+            moveTo(3.5f, 6.5f); lineTo(15.5f, 6.5f)
+            curveTo(16.6f, 6.5f, 17.5f, 7.4f, 17.5f, 8.5f)
+            lineTo(17.5f, 20.5f)
+        }
+    }
+
     private fun strokeIcon(
         name: String,
         strokeWidth: Float = 1.9f,

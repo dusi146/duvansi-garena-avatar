@@ -15,9 +15,19 @@
 
     <string name="action_choose_photo">Chọn ảnh</string>
     <string name="action_change_photo">Đổi ảnh</string>
+    <string name="action_recrop">Cắt lại</string>
     <string name="avatar_preview_description_ready">Xem trước ảnh đại diện</string>
     <string name="action_submit">Đổi avatar</string>
     <string name="action_submitting">Đang cập nhật…</string>
+
+    <string name="crop_title">Cắt ảnh</string>
+    <string name="crop_fill">Lấp đầy</string>
+    <string name="crop_fit">Vừa</string>
+    <string name="crop_circle">Tròn</string>
+    <string name="crop_square">Vuông</string>
+    <string name="crop_rotate">Xoay ảnh</string>
+    <string name="crop_reset">Đặt lại</string>
+    <string name="crop_apply">Dùng ảnh</string>
 
     <string name="menu_theme">Giao diện</string>
     <string name="action_close">Đóng</string>

@@ -3,10 +3,10 @@
 //! All normal operation errors are returned as JSON. Only argument conversion
 //! failures and unexpected panics are surfaced as Java exceptions.
 
-use crate::image_processing;
+use crate::image_processing::{self, CropSpec};
 use crate::{api, CORE_VERSION};
 use jni::objects::{JByteArray, JClass, JString};
-use jni::sys::{jbyteArray, jlong, jstring};
+use jni::sys::{jboolean, jbyteArray, jfloat, jint, jlong, jstring, JNI_TRUE};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -50,6 +50,53 @@ pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_prepareImage<'
             .convert_byte_array(&input)
             .map_err(|_| "invalid_argument")?;
         image_processing::prepare_avatar(&bytes)
+            .map(|prepared| prepared.bytes)
+            .map_err(|error| error.code())
+    }));
+    match outcome {
+        Ok(Ok(bytes)) => match env.byte_array_from_slice(&bytes) {
+            Ok(array) => array.into_raw(),
+            Err(_) => {
+                throw(&mut env, "java/lang/RuntimeException", "internal_error");
+                std::ptr::null_mut()
+            }
+        },
+        Ok(Err(code)) => {
+            throw(&mut env, "java/lang/IllegalArgumentException", code);
+            std::ptr::null_mut()
+        }
+        Err(_) => {
+            throw(&mut env, "java/lang/RuntimeException", "internal_error");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_prepareImageCropped<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    input: JByteArray<'local>,
+    x: jfloat,
+    y: jfloat,
+    w: jfloat,
+    h: jfloat,
+    rotation_degrees: jint,
+    force_png: jboolean,
+) -> jbyteArray {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>, &'static str> {
+        let bytes = env
+            .convert_byte_array(&input)
+            .map_err(|_| "invalid_argument")?;
+        let spec = CropSpec {
+            x,
+            y,
+            w,
+            h,
+            rotation_degrees,
+            force_png: force_png == JNI_TRUE,
+        };
+        image_processing::prepare_avatar_cropped(&bytes, spec)
             .map(|prepared| prepared.bytes)
             .map_err(|error| error.code())
     }));

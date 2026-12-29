@@ -16,6 +16,16 @@ public final class Native {
 
     public static native byte[] prepareImage(byte[] input);
 
+    public static native byte[] prepareImageCropped(
+            byte[] input,
+            float x,
+            float y,
+            float w,
+            float h,
+            int rotationDegrees,
+            boolean forcePng
+    );
+
     public static native String login(String account, String password);
 
     public static native String changeAvatarSession(long handle, byte[] image, String model);
