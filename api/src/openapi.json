@@ -1,0 +1,188 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "change AVT liqi API",
+    "version": "2.0.0",
+    "description": "REST API & embedded Web UI powered directly by garena-avatar-core (100% parity with the Android APK: GXX login, captcha, allowlist, Lanczos3 + unsharp lossless PNG pipeline)."
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "summary": "Server status & core info",
+        "responses": {
+          "200": { "description": "Healthy" }
+        }
+      }
+    },
+    "/api/v1/login": {
+      "post": {
+        "summary": "Authenticate a Garena account and keep a session handle",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["account", "password"],
+                "properties": {
+                  "account": { "type": "string" },
+                  "password": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "logged_in (with handle) or captcha_required (with handle & base64 captcha_image)" }
+        }
+      }
+    },
+    "/api/v1/captcha": {
+      "post": {
+        "summary": "Submit Garena captcha answer for a pending handle",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["handle", "answer"],
+                "properties": {
+                  "handle": { "type": "integer" },
+                  "answer": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "logged_in, done, or another captcha_required" }
+        }
+      }
+    },
+    "/api/v1/captcha/{handle}": {
+      "delete": {
+        "summary": "Cancel a pending captcha session",
+        "parameters": [
+          { "name": "handle", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Cancelled" } }
+      }
+    },
+    "/api/v1/logout": {
+      "post": {
+        "summary": "Close an authenticated Garena session handle",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["handle"],
+                "properties": { "handle": { "type": "integer" } }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Logged out" } }
+      }
+    },
+    "/api/v1/avatar/session": {
+      "post": {
+        "summary": "Upload cropped high-sharpness avatar on an authenticated handle",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["handle", "image"],
+                "properties": {
+                  "handle": { "type": "integer" },
+                  "image": { "type": "string", "format": "binary" },
+                  "model": { "type": "string", "default": "API" },
+                  "crop_x": { "type": "number" },
+                  "crop_y": { "type": "number" },
+                  "crop_w": { "type": "number" },
+                  "crop_h": { "type": "number" },
+                  "rotation": { "type": "integer", "enum": [0, 90, 180, 270] },
+                  "fit_mode": { "type": "boolean" },
+                  "fit_center_x": { "type": "number" },
+                  "fit_center_y": { "type": "number" },
+                  "fit_width": { "type": "number" },
+                  "fit_height": { "type": "number" },
+                  "force_png": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "Avatar updated (ok=true, code=done)" } }
+      }
+    },
+    "/api/v1/avatar": {
+      "post": {
+        "summary": "One-shot login + sharp crop + avatar upload",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["account", "password", "image"],
+                "properties": {
+                  "account": { "type": "string" },
+                  "password": { "type": "string" },
+                  "image": { "type": "string", "format": "binary" },
+                  "model": { "type": "string", "default": "API" },
+                  "crop_x": { "type": "number" },
+                  "crop_y": { "type": "number" },
+                  "crop_w": { "type": "number" },
+                  "crop_h": { "type": "number" },
+                  "rotation": { "type": "integer", "enum": [0, 90, 180, 270] },
+                  "fit_mode": { "type": "boolean" },
+                  "fit_center_x": { "type": "number" },
+                  "fit_center_y": { "type": "number" },
+                  "fit_width": { "type": "number" },
+                  "fit_height": { "type": "number" },
+                  "force_png": { "type": "boolean", "default": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "done or captcha_required" } }
+      }
+    },
+    "/api/v1/image/prepare": {
+      "post": {
+        "summary": "Preview the exact 512x512 lossless PNG produced by the Rust core",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["image"],
+                "properties": {
+                  "image": { "type": "string", "format": "binary" },
+                  "crop_x": { "type": "number" },
+                  "crop_y": { "type": "number" },
+                  "crop_w": { "type": "number" },
+                  "crop_h": { "type": "number" },
+                  "rotation": { "type": "integer", "enum": [0, 90, 180, 270] },
+                  "fit_mode": { "type": "boolean" },
+                  "fit_center_x": { "type": "number" },
+                  "fit_center_y": { "type": "number" },
+                  "fit_width": { "type": "number" },
+                  "fit_height": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "200": { "description": "512x512 PNG image bytes" } }
+      }
+    }
+  }
+}

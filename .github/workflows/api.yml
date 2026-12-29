@@ -1,0 +1,95 @@
+name: API
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "src/**"
+      - "vendor/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "api/**"
+      - "android/app/src/main/res/drawable-nodpi/**"
+      - ".github/workflows/api.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "vendor/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "api/**"
+      - "android/app/src/main/res/drawable-nodpi/**"
+      - ".github/workflows/api.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            bin: change-avt-liqi-api
+          - os: windows-latest
+            target: windows-x86_64
+            bin: change-avt-liqi-api.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: api
+
+      - name: Run core & API tests
+        working-directory: api
+        run: cargo test
+
+      - name: Build release binary
+        working-directory: api
+        run: cargo build --release
+
+      - name: Package Linux archive
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          mkdir -p dist
+          cp "api/target/release/${{ matrix.bin }}" "dist/${{ matrix.bin }}"
+          cp api/README.md dist/README.md
+          tar -czf "dist/change-AVT-liqi-api-${{ matrix.target }}.tar.gz" -C dist "${{ matrix.bin }}" README.md
+
+      - name: Package Windows archive
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "api\target\release\${{ matrix.bin }}" "dist\${{ matrix.bin }}"
+          Copy-Item "api\README.md" "dist\README.md"
+          Compress-Archive -Path "dist\${{ matrix.bin }}","dist\README.md" -DestinationPath "dist\change-AVT-liqi-api-${{ matrix.target }}.zip" -Force
+
+      - name: Upload API artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: change-AVT-liqi-api-${{ matrix.target }}
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
+
+      - name: Attach to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "change AVT liqi $GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip --clobber || true
