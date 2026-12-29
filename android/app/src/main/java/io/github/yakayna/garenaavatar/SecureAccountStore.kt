@@ -27,11 +27,10 @@ data class SavedAccount(
 class SecureAccountStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun loadDarkMode(systemIsDark: Boolean): Boolean {
+    fun loadDarkMode(): Boolean {
         return when (prefs.getString(KEY_THEME, null)) {
-            THEME_LIGHT -> false
             THEME_DARK -> true
-            else -> systemIsDark
+            else -> false
         }
     }
 

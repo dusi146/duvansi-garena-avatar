@@ -1,7 +1,6 @@
 package io.github.yakayna.garenaavatar
 
 import android.app.Application
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -43,11 +42,7 @@ data class CaptchaPrompt(
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SecureAccountStore(application)
 
-    private val systemIsDark: Boolean
-        get() = (getApplication<Application>().resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-
-    var isDark by mutableStateOf(store.loadDarkMode(systemIsDark))
+    var isDark by mutableStateOf(store.loadDarkMode())
         private set
 
     var showIntro by mutableStateOf(true)

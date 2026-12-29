@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -893,14 +894,10 @@ private fun MenuDialogContent(vm: MainViewModel) {
         )
         Spacer(Modifier.height(16.dp))
 
-        // Donate Techcombank card.
-        MenuLinkCard(
-            icon = AppIcons.Heart,
-            label = DONATE_BANK,
-            value = DONATE_NUMBER,
-            trailingIcon = if (copied) AppIcons.Check else AppIcons.Copy,
-            trailingTint = if (copied) p.success else p.primary,
-            onClick = {
+        // Donate Techcombank with official VietQR code.
+        DonateVietQrCard(
+            copied = copied,
+            onCopy = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 cm?.setPrimaryClip(ClipData.newPlainText("Techcombank", DONATE_NUMBER))
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -941,6 +938,77 @@ private fun MenuDialogContent(vm: MainViewModel) {
                 tint = p.error,
                 onClick = vm::logout,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DonateVietQrCard(
+    copied: Boolean,
+    onCopy: () -> Unit,
+) {
+    val p = DuvansiTheme.palette
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(p.glassFillSubtle)
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(listOf(p.glassBorderTop, p.glassBorderBottom)),
+                shape = shape,
+            )
+            .clickable(role = Role.Button, onClick = onCopy)
+            .padding(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(164.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White)
+                .padding(8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.donate_vietqr),
+                contentDescription = "VietQR Techcombank $DONATE_NUMBER",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(
+                    text = "Donate · $DONATE_BANK",
+                    style = TextStyle(
+                        fontFamily = AppFonts.Body,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        color = p.textSecondary,
+                    ),
+                )
+                BasicText(
+                    text = DONATE_NUMBER,
+                    style = TextStyle(
+                        fontFamily = AppFonts.Body,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        color = p.textPrimary,
+                    ),
+                )
+            }
+            Image(
+                imageVector = if (copied) AppIcons.Check else AppIcons.Copy,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(if (copied) p.success else p.primary),
+                modifier = Modifier.size(18.dp),
             )
         }
     }
