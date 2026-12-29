@@ -73,6 +73,67 @@ pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_prepareImage<'
 }
 
 #[no_mangle]
+pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_login<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    account: JString<'local>,
+    password: JString<'local>,
+) -> jstring {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<String, &'static str> {
+        let account = jni_string(&mut env, &account)?;
+        let password = jni_string(&mut env, &password)?;
+        Ok(api::login(&account, &password).to_json())
+    }));
+    match outcome {
+        Ok(result) => return_string(&mut env, result),
+        Err(_) => {
+            throw(&mut env, "java/lang/RuntimeException", "internal_error");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_changeAvatarSession<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    image: JByteArray<'local>,
+    model: JString<'local>,
+) -> jstring {
+    let outcome = catch_unwind(AssertUnwindSafe(|| -> Result<String, &'static str> {
+        if handle <= 0 {
+            return Err("invalid_state");
+        }
+        let image = env
+            .convert_byte_array(&image)
+            .map_err(|_| "invalid_argument")?;
+        let model = jni_string(&mut env, &model)?;
+        Ok(api::change_avatar_session(handle as u64, &image, &model).to_json())
+    }));
+    match outcome {
+        Ok(result) => return_string(&mut env, result),
+        Err(_) => {
+            throw(&mut env, "java/lang/RuntimeException", "internal_error");
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_logout<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if handle > 0 {
+            api::logout(handle as u64);
+        }
+    }));
+}
+
+#[no_mangle]
 pub extern "system" fn Java_io_github_yakayna_garenaavatar_Native_changeAvatar<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,

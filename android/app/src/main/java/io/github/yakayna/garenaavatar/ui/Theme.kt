@@ -1,120 +1,208 @@
 package io.github.yakayna.garenaavatar.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import top.yukonga.miuix.kmp.theme.ColorSchemeMode
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.theme.darkColorScheme
-import top.yukonga.miuix.kmp.theme.lightColorScheme
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import io.github.yakayna.garenaavatar.R
 
-private val LightColors = lightColorScheme().copy(
-    primary = Color(0xFFB64E1B),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryVariant = Color(0xFFB64E1B),
-    onPrimaryVariant = Color(0xFFFFDCC8),
-    primaryContainer = Color(0xFFF2D8C4),
-    onPrimaryContainer = Color(0xFF3E1A07),
-    secondary = Color(0xFFEDE5DF),
-    onSecondary = Color(0xFF28211D),
-    secondaryVariant = Color(0xFFEFE8E2),
-    onSecondaryVariant = Color(0xFF2F2622),
-    disabledSecondaryVariant = Color(0xFFF3EEE9),
-    disabledOnSecondaryVariant = Color(0xFFB7ADA5),
-    secondaryContainer = Color(0xFFF0EAE5),
-    onSecondaryContainer = Color(0xFF6E625B),
-    secondaryContainerVariant = Color(0xFFF0EAE5),
-    onSecondaryContainerVariant = Color(0xFF756A63),
-    tertiaryContainer = Color(0xFFFCE6D6),
-    onTertiaryContainer = Color(0xFFAD4C1A),
-    background = Color(0xFFF6F3EF),
-    onBackground = Color(0xFF201B18),
-    onBackgroundVariant = Color(0xFF746A63),
-    surface = Color(0xFFF6F3EF),
-    onSurface = Color(0xFF201B18),
-    surfaceVariant = Color(0xFFFFFFFF),
-    onSurfaceSecondary = Color(0xCC201B18),
-    onSurfaceVariantSummary = Color(0x99201B18),
-    onSurfaceVariantActions = Color(0x661D1814),
-    disabledOnSurface = Color(0xFFB4ABA4),
-    surfaceContainer = Color(0xFFFFFFFF),
-    onSurfaceContainer = Color(0xFF201B18),
-    onSurfaceContainerVariant = Color(0xFF756A63),
-    surfaceContainerHigh = Color(0xFFEFEAE5),
-    onSurfaceContainerHigh = Color(0xFF6F655F),
-    surfaceContainerHighest = Color(0xFFE8E1DB),
-    onSurfaceContainerHighest = Color(0xFF201B18),
-    outline = Color(0xFFE5DDD6),
-    dividerLine = Color(0xFFECE6E0),
-    error = Color(0xFFBA1A1A),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFFE9E6),
-    onErrorContainer = Color(0xFF5D1714),
-    disabledPrimary = Color(0xFFE8D6CA),
-    disabledOnPrimary = Color(0xFFFFF8F4),
-    disabledPrimaryButton = Color(0xFFE8D6CA),
-    disabledOnPrimaryButton = Color(0xFF927F72),
-    windowDimming = Color(0x66000000),
+object AppFonts {
+    val Display: FontFamily = FontFamily(
+        Font(R.font.unbounded_medium, FontWeight.Medium),
+    )
+
+    val Body: FontFamily = FontFamily(
+        Font(R.font.be_vietnam_pro_regular, FontWeight.Normal),
+        Font(R.font.be_vietnam_pro_medium, FontWeight.Medium),
+        Font(R.font.be_vietnam_pro_semibold, FontWeight.SemiBold),
+        Font(R.font.be_vietnam_pro_bold, FontWeight.Bold),
+    )
+}
+
+@Immutable
+data class DuvansiPalette(
+    val isDark: Boolean,
+    val headerBg: Color,
+    val headerGlow1: Color,
+    val headerGlow2: Color,
+    val litAccent: Color,
+    val sheetBg: Color,
+    val auroraBlob1: Color,
+    val auroraBlob2: Color,
+    val glassFill: Color,
+    val glassFillStrong: Color,
+    val glassFillSubtle: Color,
+    val glassBorderTop: Color,
+    val glassBorderBottom: Color,
+    val glassInnerSheen: Color,
+    val primary: Color,
+    val primaryEnd: Color,
+    val onPrimary: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+    val fieldBg: Color,
+    val error: Color,
+    val errorBg: Color,
+    val errorText: Color,
+    val success: Color,
+    val successBg: Color,
+    val shadowColor: Color,
+    val scrim: Color,
+    val divider: Color,
 )
 
-private val DarkColors = darkColorScheme().copy(
-    primary = Color(0xFFFF9D62),
-    onPrimary = Color(0xFF3D1C08),
-    primaryVariant = Color(0xFFFF9D62),
-    onPrimaryVariant = Color(0xFFFFD6BD),
-    primaryContainer = Color(0xFF4E2B18),
-    onPrimaryContainer = Color(0xFFFFDCC8),
-    secondary = Color(0xFF2B2825),
-    onSecondary = Color(0xFFF2ECE6),
-    secondaryVariant = Color(0xFF292522),
-    onSecondaryVariant = Color(0xFFEFE6E0),
-    disabledSecondaryVariant = Color(0xFF2C2825),
-    disabledOnSecondaryVariant = Color(0xFF7B7169),
-    secondaryContainer = Color(0xFF23201D),
-    onSecondaryContainer = Color(0xFFB8ABA2),
-    secondaryContainerVariant = Color(0xFF26221F),
-    onSecondaryContainerVariant = Color(0xFFB0A39A),
-    tertiaryContainer = Color(0xFF3B271A),
-    onTertiaryContainer = Color(0xFFFFB184),
-    background = Color(0xFF0D0C0B),
-    onBackground = Color(0xFFF3EEE9),
-    onBackgroundVariant = Color(0xFFB3A89F),
-    surface = Color(0xFF0D0C0B),
-    onSurface = Color(0xFFF3EEE9),
-    surfaceVariant = Color(0xFF1B1917),
-    onSurfaceSecondary = Color(0xCCF3EEE9),
-    onSurfaceVariantSummary = Color(0x99F3EEE9),
-    onSurfaceVariantActions = Color(0x66F3EEE9),
-    disabledOnSurface = Color(0xFF6F665F),
-    surfaceContainer = Color(0xFF1B1917),
-    onSurfaceContainer = Color(0xFFF3EEE9),
-    onSurfaceContainerVariant = Color(0xFFB0A39A),
-    surfaceContainerHigh = Color(0xFF24211E),
-    onSurfaceContainerHigh = Color(0xFFB8ADA4),
-    surfaceContainerHighest = Color(0xFF2D2925),
-    onSurfaceContainerHighest = Color(0xFFF3EEE9),
-    outline = Color(0xFF3B3530),
-    dividerLine = Color(0xFF332E29),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF3B1210),
-    onErrorContainer = Color(0xFFFFDAD6),
-    disabledPrimary = Color(0xFF4A3326),
-    disabledOnPrimary = Color(0xFF9F8D80),
-    disabledPrimaryButton = Color(0xFF4A3326),
-    disabledOnPrimaryButton = Color(0xFF9F8D80),
-    windowDimming = Color(0x99000000),
+// Matches the DUVANSI intro HTML palette seamlessly.
+val LightDuvansiPalette = DuvansiPalette(
+    isDark = false,
+    headerBg = Color(0xFF1D2FD1),
+    headerGlow1 = Color(0xFF8445FF),
+    headerGlow2 = Color(0xFF00A8FF),
+    litAccent = Color(0xFF8FF0FF),
+    sheetBg = Color(0xFFEEF1FC),
+    auroraBlob1 = Color(0xFF00A8FF).copy(alpha = 0.22f),
+    auroraBlob2 = Color(0xFF8445FF).copy(alpha = 0.18f),
+    glassFill = Color.White.copy(alpha = 0.68f),
+    glassFillStrong = Color.White.copy(alpha = 0.88f),
+    glassFillSubtle = Color.White.copy(alpha = 0.50f),
+    glassBorderTop = Color.White.copy(alpha = 0.96f),
+    glassBorderBottom = Color(0xFFB5C0F0).copy(alpha = 0.42f),
+    glassInnerSheen = Color.White.copy(alpha = 0.58f),
+    primary = Color(0xFF1D2FD1),
+    primaryEnd = Color(0xFF5340EC),
+    onPrimary = Color.White,
+    textPrimary = Color(0xFF11163F),
+    textSecondary = Color(0xFF525A87),
+    textTertiary = Color(0xFF7D86B0),
+    fieldBg = Color.White.copy(alpha = 0.62f),
+    error = Color(0xFFD02F4C),
+    errorBg = Color(0xFFFDE9EE).copy(alpha = 0.90f),
+    errorText = Color(0xFF8F162E),
+    success = Color(0xFF0E9F6E),
+    successBg = Color(0xFFE3F9F0).copy(alpha = 0.92f),
+    shadowColor = Color(0xFF1D2FD1).copy(alpha = 0.12f),
+    scrim = Color(0xFF0D133C).copy(alpha = 0.42f),
+    divider = Color(0xFF1D2FD1).copy(alpha = 0.10f),
 )
+
+// Soft dark burgundy ("đỏ đô hơi tối") — warm and gentle on the eyes, never harsh black.
+val DarkBurgundyPalette = DuvansiPalette(
+    isDark = true,
+    headerBg = Color(0xFF471324),
+    headerGlow1 = Color(0xFFA3264F),
+    headerGlow2 = Color(0xFF5F1C46),
+    litAccent = Color(0xFFFFB3C7),
+    sheetBg = Color(0xFF260F17),
+    auroraBlob1 = Color(0xFF9C254B).copy(alpha = 0.34f),
+    auroraBlob2 = Color(0xFF632145).copy(alpha = 0.30f),
+    glassFill = Color(0xFF4E1F30).copy(alpha = 0.52f),
+    glassFillStrong = Color(0xFF3E1725).copy(alpha = 0.92f),
+    glassFillSubtle = Color(0xFF61283C).copy(alpha = 0.44f),
+    glassBorderTop = Color(0xFFFFD9E4).copy(alpha = 0.30f),
+    glassBorderBottom = Color(0xFFFFB3C7).copy(alpha = 0.06f),
+    glassInnerSheen = Color(0xFFFFE5EE).copy(alpha = 0.11f),
+    primary = Color(0xFFC9446C),
+    primaryEnd = Color(0xFF8E2B53),
+    onPrimary = Color(0xFFFFF8FA),
+    textPrimary = Color(0xFFFBF1F4),
+    textSecondary = Color(0xFFCFAAB7),
+    textTertiary = Color(0xFF9F7A87),
+    fieldBg = Color(0xFF381521).copy(alpha = 0.62f),
+    error = Color(0xFFFF93A9),
+    errorBg = Color(0xFF61192B).copy(alpha = 0.88f),
+    errorText = Color(0xFFFFDCE3),
+    success = Color(0xFF6EE7B7),
+    successBg = Color(0xFF1A4338).copy(alpha = 0.85f),
+    shadowColor = Color(0xFF16040A).copy(alpha = 0.42f),
+    scrim = Color(0xFF1A060D).copy(alpha = 0.58f),
+    divider = Color(0xFFFFD6E2).copy(alpha = 0.11f),
+)
+
+private val LocalDuvansiPalette = staticCompositionLocalOf { LightDuvansiPalette }
+
+object DuvansiTheme {
+    val palette: DuvansiPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalDuvansiPalette.current
+}
 
 @Composable
-fun AvatarTheme(content: @Composable () -> Unit) {
-    val controller = remember {
-        ThemeController(
-            colorSchemeMode = ColorSchemeMode.System,
-            lightColors = LightColors,
-            darkColors = DarkColors,
-        )
-    }
-    MiuixTheme(controller = controller, content = content)
+fun AvatarTheme(
+    isDark: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val target = if (isDark) DarkBurgundyPalette else LightDuvansiPalette
+    val animSpec = tween<Color>(durationMillis = 360)
+
+    val headerBg by animateColorAsState(target.headerBg, animSpec, label = "headerBg")
+    val headerGlow1 by animateColorAsState(target.headerGlow1, animSpec, label = "headerGlow1")
+    val headerGlow2 by animateColorAsState(target.headerGlow2, animSpec, label = "headerGlow2")
+    val litAccent by animateColorAsState(target.litAccent, animSpec, label = "litAccent")
+    val sheetBg by animateColorAsState(target.sheetBg, animSpec, label = "sheetBg")
+    val auroraBlob1 by animateColorAsState(target.auroraBlob1, animSpec, label = "auroraBlob1")
+    val auroraBlob2 by animateColorAsState(target.auroraBlob2, animSpec, label = "auroraBlob2")
+    val glassFill by animateColorAsState(target.glassFill, animSpec, label = "glassFill")
+    val glassFillStrong by animateColorAsState(target.glassFillStrong, animSpec, label = "glassFillStrong")
+    val glassFillSubtle by animateColorAsState(target.glassFillSubtle, animSpec, label = "glassFillSubtle")
+    val glassBorderTop by animateColorAsState(target.glassBorderTop, animSpec, label = "glassBorderTop")
+    val glassBorderBottom by animateColorAsState(target.glassBorderBottom, animSpec, label = "glassBorderBottom")
+    val glassInnerSheen by animateColorAsState(target.glassInnerSheen, animSpec, label = "glassInnerSheen")
+    val primary by animateColorAsState(target.primary, animSpec, label = "primary")
+    val primaryEnd by animateColorAsState(target.primaryEnd, animSpec, label = "primaryEnd")
+    val onPrimary by animateColorAsState(target.onPrimary, animSpec, label = "onPrimary")
+    val textPrimary by animateColorAsState(target.textPrimary, animSpec, label = "textPrimary")
+    val textSecondary by animateColorAsState(target.textSecondary, animSpec, label = "textSecondary")
+    val textTertiary by animateColorAsState(target.textTertiary, animSpec, label = "textTertiary")
+    val fieldBg by animateColorAsState(target.fieldBg, animSpec, label = "fieldBg")
+    val error by animateColorAsState(target.error, animSpec, label = "error")
+    val errorBg by animateColorAsState(target.errorBg, animSpec, label = "errorBg")
+    val errorText by animateColorAsState(target.errorText, animSpec, label = "errorText")
+    val success by animateColorAsState(target.success, animSpec, label = "success")
+    val successBg by animateColorAsState(target.successBg, animSpec, label = "successBg")
+    val shadowColor by animateColorAsState(target.shadowColor, animSpec, label = "shadowColor")
+    val scrim by animateColorAsState(target.scrim, animSpec, label = "scrim")
+    val divider by animateColorAsState(target.divider, animSpec, label = "divider")
+
+    val animated = DuvansiPalette(
+        isDark = isDark,
+        headerBg = headerBg,
+        headerGlow1 = headerGlow1,
+        headerGlow2 = headerGlow2,
+        litAccent = litAccent,
+        sheetBg = sheetBg,
+        auroraBlob1 = auroraBlob1,
+        auroraBlob2 = auroraBlob2,
+        glassFill = glassFill,
+        glassFillStrong = glassFillStrong,
+        glassFillSubtle = glassFillSubtle,
+        glassBorderTop = glassBorderTop,
+        glassBorderBottom = glassBorderBottom,
+        glassInnerSheen = glassInnerSheen,
+        primary = primary,
+        primaryEnd = primaryEnd,
+        onPrimary = onPrimary,
+        textPrimary = textPrimary,
+        textSecondary = textSecondary,
+        textTertiary = textTertiary,
+        fieldBg = fieldBg,
+        error = error,
+        errorBg = errorBg,
+        errorText = errorText,
+        success = success,
+        successBg = successBg,
+        shadowColor = shadowColor,
+        scrim = scrim,
+        divider = divider,
+    )
+
+    CompositionLocalProvider(LocalDuvansiPalette provides animated, content = content)
 }

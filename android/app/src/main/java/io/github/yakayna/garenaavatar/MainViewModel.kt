@@ -1,6 +1,7 @@
 package io.github.yakayna.garenaavatar
 
 import android.app.Application
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -28,6 +29,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+enum class AppScreen {
+    LOGIN,
+    CHANGER,
+}
+
 data class CaptchaPrompt(
     val handle: Long,
     val image: ImageBitmap,
@@ -35,29 +41,100 @@ data class CaptchaPrompt(
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
+    private val store = SecureAccountStore(application)
+
+    private val systemIsDark: Boolean
+        get() = (getApplication<Application>().resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    var isDark by mutableStateOf(store.loadDarkMode(systemIsDark))
+        private set
+
+    var showIntro by mutableStateOf(true)
+        private set
+
+    var screen by mutableStateOf(AppScreen.LOGIN)
+        private set
+
+    var menuVisible by mutableStateOf(false)
+        private set
+
+    var savedAccounts by mutableStateOf(store.loadAccounts())
+        private set
+
+    var rememberAccount by mutableStateOf(true)
+        private set
+
     var username by mutableStateOf("")
         private set
+
     var password by mutableStateOf("")
         private set
+
+    var activeAccount by mutableStateOf("")
+        private set
+
     var previewImage by mutableStateOf<ImageBitmap?>(null)
         private set
+
     var imageReady by mutableStateOf(false)
         private set
+
     var imageBusy by mutableStateOf(false)
         private set
+
+    var previewCircular by mutableStateOf(true)
+        private set
+
     var busy by mutableStateOf(false)
         private set
+
     var errorCode by mutableStateOf<String?>(null)
         private set
+
     var captcha by mutableStateOf<CaptchaPrompt?>(null)
         private set
+
     var captchaBusy by mutableStateOf(false)
         private set
+
     var successVisible by mutableStateOf(false)
         private set
 
     private var imageBytes: ByteArray? = null
-    private var pendingHandle: Long = 0L
+    private var sessionHandle: Long = 0L
+    private var pendingCaptchaHandle: Long = 0L
+    private var sessionPassword: String = ""
+    private var pendingAvatarRetry: Boolean = false
+    private var pendingLoginAccount: String = ""
+    private var pendingLoginPassword: String = ""
+
+    fun onIntroComplete() {
+        showIntro = false
+    }
+
+    fun setDarkMode(dark: Boolean) {
+        if (isDark == dark) return
+        isDark = dark
+        store.saveDarkMode(dark)
+    }
+
+    fun openMenu() {
+        menuVisible = true
+    }
+
+    fun closeMenu() {
+        menuVisible = false
+    }
+
+    fun toggleRememberAccount() {
+        if (busy) return
+        rememberAccount = !rememberAccount
+    }
+
+    fun togglePreviewShape() {
+        previewCircular = !previewCircular
+    }
 
     fun onUsernameChange(value: String) {
         if (busy) return
@@ -69,6 +146,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (busy) return
         password = value
         if (errorCode != null) errorCode = null
+    }
+
+    fun fillSavedAccount(account: SavedAccount) {
+        if (busy) return
+        username = account.username
+        password = account.password
+        errorCode = null
+    }
+
+    fun loginWithSavedAccount(account: SavedAccount) {
+        if (busy) return
+        username = account.username
+        password = account.password
+        errorCode = null
+        submitLogin()
+    }
+
+    fun removeSavedAccount(account: SavedAccount) {
+        if (busy) return
+        savedAccounts = store.removeAccount(account.username)
     }
 
     fun reportPickerError() {
@@ -96,11 +193,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun submit() {
-        if (busy || imageBusy) return
+    fun submitLogin() {
+        if (busy) return
         val account = username.trim()
         val pass = password
-        val image = imageBytes
         if (account.isEmpty()) {
             errorCode = "missing_username"
             return
@@ -109,20 +205,106 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             errorCode = "missing_password"
             return
         }
+
+        errorCode = null
+        busy = true
+        pendingAvatarRetry = false
+        pendingLoginAccount = account
+        pendingLoginPassword = pass
+
+        viewModelScope.launch {
+            val json = withContext(Dispatchers.IO) {
+                safeNativeCall { Native.login(account, pass) }
+            }
+            handleLoginResponse(json, fromCaptcha = false)
+        }
+    }
+
+    fun submitAvatar() {
+        if (busy || imageBusy) return
+        val image = imageBytes
         if (image == null || !imageReady) {
             errorCode = "missing_image"
             return
         }
+        val handle = sessionHandle
+        val model = Build.MODEL.ifBlank { "Android" }
 
         errorCode = null
         busy = true
+        pendingAvatarRetry = false
+
         viewModelScope.launch {
-            val json = withContext(Dispatchers.IO) {
-                safeNativeCall {
-                    Native.changeAvatar(account, pass, image, Build.MODEL.ifBlank { "Android" })
+            var updatedHandle = handle
+            val resultJson = withContext(Dispatchers.IO) {
+                if (handle > 0L) {
+                    val first = safeNativeCall {
+                        Native.changeAvatarSession(handle, image, model)
+                    }
+                    val firstParsed = parseResponse(first)
+                    if (firstParsed.ok || !shouldRelogin(firstParsed.code) || sessionPassword.isEmpty()) {
+                        first
+                    } else {
+                        // Silently re-authenticate once if Garena closed the idle GXX socket.
+                        val relogin = safeNativeCall {
+                            Native.login(activeAccount, sessionPassword)
+                        }
+                        val reloginParsed = parseResponse(relogin)
+                        if (reloginParsed.ok && reloginParsed.handle > 0L) {
+                            updatedHandle = reloginParsed.handle
+                            safeNativeCall {
+                                Native.changeAvatarSession(reloginParsed.handle, image, model)
+                            }
+                        } else {
+                            relogin
+                        }
+                    }
+                } else if (activeAccount.isNotEmpty() && sessionPassword.isNotEmpty()) {
+                    val relogin = safeNativeCall { Native.login(activeAccount, sessionPassword) }
+                    val reloginParsed = parseResponse(relogin)
+                    if (reloginParsed.ok && reloginParsed.handle > 0L) {
+                        updatedHandle = reloginParsed.handle
+                        safeNativeCall {
+                            Native.changeAvatarSession(reloginParsed.handle, image, model)
+                        }
+                    } else {
+                        relogin
+                    }
+                } else {
+                    INTERNAL_NOT_LOGGED_IN_JSON
                 }
             }
-            handleResponse(json, fromCaptcha = false)
+
+            sessionHandle = updatedHandle
+            val parsed = parseResponse(resultJson)
+            if (parsed.ok && parsed.code == "done") {
+                if (parsed.handle > 0L) sessionHandle = parsed.handle
+                busy = false
+                errorCode = null
+                successVisible = true
+                return@launch
+            }
+
+            if (parsed.code == "captcha_required" && parsed.handle > 0L && parsed.captchaBase64 != null) {
+                val bmp = decodeBase64Bitmap(parsed.captchaBase64)
+                if (bmp != null) {
+                    pendingCaptchaHandle = parsed.handle
+                    pendingAvatarRetry = true
+                    busy = true
+                    captcha = CaptchaPrompt(
+                        handle = parsed.handle,
+                        image = bmp.asImageBitmap(),
+                        errorCode = null,
+                    )
+                    return@launch
+                }
+            }
+
+            busy = false
+            errorCode = parsed.code.ifBlank { "internal_error" }
+            if (parsed.code == "not_logged_in" || parsed.code == "invalid_state") {
+                sessionHandle = 0L
+            }
         }
     }
 
@@ -141,7 +323,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 safeNativeCall { Native.continueCaptcha(prompt.handle, trimmed) }
             }
             captchaBusy = false
-            handleResponse(json, fromCaptcha = true)
+            if (pendingAvatarRetry) {
+                handleRetryAvatarAfterCaptcha(json)
+            } else {
+                handleLoginResponse(json, fromCaptcha = true)
+            }
         }
     }
 
@@ -154,16 +340,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelCaptcha() {
         if (captchaBusy) return
-        val handle = captcha?.handle ?: pendingHandle
+        val handle = captcha?.handle ?: pendingCaptchaHandle
         captcha = null
-        pendingHandle = 0L
+        pendingCaptchaHandle = 0L
+        pendingAvatarRetry = false
         busy = false
         captchaBusy = false
         errorCode = null
-        if (handle > 0L) {
+        if (handle > 0L && handle != sessionHandle) {
             viewModelScope.launch(Dispatchers.IO) {
                 runCatching { Native.cancel(handle) }
             }
+        }
+    }
+
+    fun logout() {
+        menuVisible = false
+        val handle = sessionHandle
+        val pending = pendingCaptchaHandle
+        sessionHandle = 0L
+        pendingCaptchaHandle = 0L
+        pendingAvatarRetry = false
+        activeAccount = ""
+        sessionPassword = ""
+        password = ""
+        previewImage = null
+        imageBytes = null
+        imageReady = false
+        errorCode = null
+        busy = false
+        captcha = null
+        captchaBusy = false
+        successVisible = false
+        screen = AppScreen.LOGIN
+
+        viewModelScope.launch(Dispatchers.IO) {
+            if (handle > 0L) runCatching { Native.logout(handle) }
+            if (pending > 0L && pending != handle) runCatching { Native.cancel(pending) }
         }
     }
 
@@ -171,23 +384,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         successVisible = false
     }
 
-    private fun handleResponse(json: String, fromCaptcha: Boolean) {
+    private fun handleLoginResponse(json: String, fromCaptcha: Boolean) {
         val parsed = parseResponse(json)
-        if (parsed.ok) {
+        if (parsed.ok && parsed.handle > 0L) {
+            val loggedAccount = pendingLoginAccount.ifBlank { username.trim() }
+            val loggedPass = pendingLoginPassword.ifEmpty { password }
+
+            if (sessionHandle > 0L && sessionHandle != parsed.handle) {
+                val oldHandle = sessionHandle
+                viewModelScope.launch(Dispatchers.IO) {
+                    runCatching { Native.logout(oldHandle) }
+                }
+            }
+            sessionHandle = parsed.handle
+            activeAccount = loggedAccount
+            sessionPassword = loggedPass
+            if (rememberAccount) {
+                savedAccounts = store.saveAccount(loggedAccount, loggedPass)
+            }
+            pendingLoginAccount = ""
+            pendingLoginPassword = ""
+            pendingCaptchaHandle = 0L
             captcha = null
-            pendingHandle = 0L
-            busy = false
             captchaBusy = false
+            busy = false
             errorCode = null
             password = ""
-            successVisible = true
+            screen = AppScreen.CHANGER
             return
         }
 
         if (parsed.code == "captcha_required" && parsed.handle > 0L && parsed.captchaBase64 != null) {
             val captchaBitmap = decodeBase64Bitmap(parsed.captchaBase64)
             if (captchaBitmap != null) {
-                pendingHandle = parsed.handle
+                pendingCaptchaHandle = parsed.handle
                 busy = true
                 captcha = CaptchaPrompt(
                     handle = parsed.handle,
@@ -198,7 +428,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        pendingHandle = 0L
+        pendingCaptchaHandle = 0L
+        pendingLoginAccount = ""
+        pendingLoginPassword = ""
         captcha = null
         busy = false
         captchaBusy = false
@@ -209,9 +441,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun handleRetryAvatarAfterCaptcha(json: String) {
+        val parsed = parseResponse(json)
+        if (parsed.ok && parsed.handle > 0L) {
+            sessionHandle = parsed.handle
+            pendingCaptchaHandle = 0L
+            pendingAvatarRetry = false
+            captcha = null
+            captchaBusy = false
+            busy = false
+            submitAvatar()
+            return
+        }
+        if (parsed.code == "captcha_required" && parsed.handle > 0L && parsed.captchaBase64 != null) {
+            val bmp = decodeBase64Bitmap(parsed.captchaBase64)
+            if (bmp != null) {
+                pendingCaptchaHandle = parsed.handle
+                captcha = CaptchaPrompt(
+                    handle = parsed.handle,
+                    image = bmp.asImageBitmap(),
+                    errorCode = "captcha_wrong",
+                )
+                return
+            }
+        }
+        pendingCaptchaHandle = 0L
+        pendingAvatarRetry = false
+        captcha = null
+        captchaBusy = false
+        busy = false
+        errorCode = parsed.code.ifBlank { "internal_error" }
+    }
+
+    private fun shouldRelogin(code: String): Boolean =
+        code == "invalid_state" || code == "not_logged_in" || code == "network_error"
+
     override fun onCleared() {
-        val handle = captcha?.handle ?: pendingHandle
-        if (handle > 0L) runCatching { Native.cancel(handle) }
+        val handle = sessionHandle
+        val pending = pendingCaptchaHandle
+        sessionHandle = 0L
+        pendingCaptchaHandle = 0L
+        sessionPassword = ""
+        if (handle > 0L) runCatching { Native.logout(handle) }
+        if (pending > 0L && pending != handle) runCatching { Native.cancel(pending) }
         super.onCleared()
     }
 
@@ -251,8 +523,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         try {
             return Native.prepareImage(raw)
         } catch (first: IllegalArgumentException) {
-            // Let Android's decoder handle HEIC/HEIF and very large photos,
-            // which the pure-Rust image path intentionally does not accept.
             val fallback = normalizeWithAndroid(raw) ?: throw first
             return try {
                 Native.prepareImage(fallback)
@@ -371,6 +641,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         const val MAX_IMAGE_BYTES = 32 * 1024 * 1024
         const val INTERNAL_ERROR_JSON = "{\"ok\":false,\"code\":\"internal_error\"}"
+        const val INTERNAL_NOT_LOGGED_IN_JSON = "{\"ok\":false,\"code\":\"not_logged_in\"}"
     }
 }
-

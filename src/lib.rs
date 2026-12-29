@@ -21,7 +21,9 @@ mod net;
 #[cfg(target_os = "android")]
 mod jni_bridge;
 
-pub use api::{cancel, change_avatar, continue_captcha, ChangeResponse};
+pub use api::{
+    cancel, change_avatar, change_avatar_session, continue_captcha, login, logout, ChangeResponse,
+};
 pub use error::{AvatarError, CoreResult};
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
