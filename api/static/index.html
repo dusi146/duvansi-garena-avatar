@@ -1,0 +1,943 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>change AVT liqi</title>
+<link rel="icon" type="image/jpeg" href="/api/v1/logo">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --header:#1d2fd1;--glow1:#8445ff;--glow2:#00a8ff;--lit:#8ff0ff;
+  --sheet:#eef1fc;--blob1:rgba(0,168,255,.22);--blob2:rgba(132,69,255,.18);
+  --glass:rgba(255,255,255,.68);--glass-strong:rgba(255,255,255,.90);--glass-sub:rgba(255,255,255,.52);
+  --b-top:rgba(255,255,255,.96);--b-bot:rgba(181,192,240,.42);--sheen:rgba(255,255,255,.58);
+  --primary:#1d2fd1;--primary-end:#5340ec;--on-primary:#fff;
+  --text:#11163f;--text2:#525a87;--text3:#7d86b0;--field:rgba(255,255,255,.65);
+  --err:#d02f4c;--err-bg:rgba(253,233,238,.92);--err-tx:#8f162e;
+  --ok:#0e9f6e;--shadow:rgba(29,47,209,.12);--scrim:rgba(13,19,60,.42);
+  --div:rgba(29,47,209,.10);--e:cubic-bezier(.76,0,.24,1);--ease:cubic-bezier(.16,1,.3,1);
+  color-scheme:light;
+}
+html[data-theme="dark"]{
+  --header:#471324;--glow1:#a3264f;--glow2:#5f1c46;--lit:#ffb3c7;
+  --sheet:#260f17;--blob1:rgba(156,37,75,.34);--blob2:rgba(99,33,69,.30);
+  --glass:rgba(78,31,48,.54);--glass-strong:rgba(62,23,37,.94);--glass-sub:rgba(97,40,60,.46);
+  --b-top:rgba(255,217,228,.30);--b-bot:rgba(255,179,199,.06);--sheen:rgba(255,229,238,.11);
+  --primary:#c9446c;--primary-end:#8e2b53;--on-primary:#fff8fa;
+  --text:#fbf1f4;--text2:#ccaab6;--text3:#9f7a87;--field:rgba(56,21,33,.66);
+  --err:#ff93a9;--err-bg:rgba(97,25,43,.88);--err-tx:#ffdce3;
+  --ok:#6ee7b7;--shadow:rgba(22,4,10,.44);--scrim:rgba(26,6,13,.60);
+  --div:rgba(255,214,226,.11);color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;padding:0}
+body{
+  background:var(--sheet);color:var(--text);
+  font-family:"Be Vietnam Pro",system-ui,-apple-system,sans-serif;
+  overflow:hidden;transition:background .36s,color .36s;
+}
+#intro-cv{position:fixed;inset:0;width:100%;height:100%;z-index:20;cursor:pointer;transition:transform 1.1s var(--e)}
+#intro-word{
+  position:fixed;z-index:22;left:0;right:0;margin:0;display:flex;justify-content:center;
+  overflow:hidden;color:#fff;transform-origin:50% 0;pointer-events:none;
+  font:500 clamp(28px,9vmin,44px)/1.4 Unbounded,system-ui,sans-serif;letter-spacing:.04em;
+  transition:transform 1.1s var(--e),opacity .25s;
+}
+#intro-word span{transform:translateY(115%);opacity:0;display:inline-block}
+#intro-word.on span{transform:none;opacity:1;transition:transform .9s var(--ease),opacity .6s,color .5s;transition-delay:calc(var(--i)*55ms)}
+#intro-word.lit span:nth-child(3){color:var(--lit)}
+body.go #intro-cv{transform:scale(1.3)}
+body.intro-done #intro-cv,body.intro-done #intro-word{display:none}
+
+#app{
+  position:fixed;inset:0;z-index:21;display:flex;flex-direction:column;
+  background:var(--sheet);color:var(--text);
+  clip-path:circle(0 at 50% 58%);transition:clip-path 1.1s var(--e),background .36s;
+  overflow:hidden;
+}
+body.go #app,body.intro-done #app{clip-path:circle(155% at 50% 58%)}
+
+/* Ambient drifting aurora behind Liquid Glass */
+.backdrop{
+  position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  background:var(--sheet);transition:background .36s;
+}
+.blob{position:absolute;border-radius:50%;filter:blur(72px);will-change:transform}
+.blob.a{width:70vmax;height:70vmax;right:-20vmax;top:8vh;background:radial-gradient(circle,var(--blob1),transparent 68%);animation:driftA 18s ease-in-out infinite alternate}
+.blob.b{width:64vmax;height:64vmax;left:-18vmax;bottom:-10vmax;background:radial-gradient(circle,var(--blob2),transparent 68%);animation:driftB 21s ease-in-out infinite alternate}
+@keyframes driftA{from{transform:translate(0,0)}to{transform:translate(-8vw,6vh)}}
+@keyframes driftB{from{transform:translate(0,0)}to{transform:translate(8vw,-5vh)}}
+
+/* Rounded Header Bar */
+header{
+  position:relative;z-index:2;background:var(--header);
+  border-radius:0 0 32px 32px;padding:calc(env(safe-area-inset-top,0px) + 14px) 18px 14px;
+  box-shadow:0 10px 28px color-mix(in srgb,var(--header) 35%,transparent);
+  overflow:hidden;transition:background .36s;
+}
+header::before,header::after{content:"";position:absolute;border-radius:50%;pointer-events:none;filter:blur(36px)}
+header::before{width:280px;height:280px;right:-60px;top:-110px;background:var(--glow1);opacity:.62}
+header::after{width:260px;height:260px;left:-60px;bottom:-120px;background:var(--glow2);opacity:.50}
+.header-inner{position:relative;z-index:1;height:42px;display:flex;align-items:center;justify-content:center}
+#header-word{
+  font:500 21px/1 Unbounded,system-ui,sans-serif;letter-spacing:.9px;color:#fff;
+  opacity:0;transition:opacity .25s;
+}
+body.intro-done #header-word{opacity:1}
+#header-word em{font-style:normal;color:var(--lit);transition:color .36s}
+.menu-btn{
+  position:absolute;right:0;width:40px;height:40px;border-radius:99px;border:1px solid rgba(255,255,255,.38);
+  background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;
+  backdrop-filter:blur(16px);transition:transform .2s var(--ease),background .2s;
+}
+.menu-btn:active{transform:scale(.90)}
+
+/* Scrollable body */
+.stage{position:relative;z-index:1;flex:1;overflow-y:auto;padding:24px 20px calc(env(safe-area-inset-bottom,0px) + 28px);display:flex;flex-direction:column;align-items:center}
+.col{width:100%;max-width:460px}
+.screen{display:none;animation:screenIn .42s var(--ease) both}
+.screen.active{display:block}
+@keyframes screenIn{from{opacity:0;transform:translateY(22px) scale(.975)}to{opacity:1;transform:none}}
+
+.r{opacity:0;transform:translateY(32px);transition:opacity .45s,transform .75s var(--ease)}
+body.go .r,body.intro-done .r{opacity:1;transform:none;transition-delay:calc(var(--d,0)*80ms + .42s)}
+
+h2.title{font:500 24px/1.25 Unbounded,system-ui,sans-serif;margin:0 0 20px 4px;color:var(--text)}
+.sec-label{font-size:13px;font-weight:600;color:var(--text2);margin:0 0 10px 8px}
+
+/* Liquid Glass card */
+.glass{
+  position:relative;border-radius:30px;padding:20px;
+  background:var(--glass);
+  backdrop-filter:blur(26px) saturate(1.45);-webkit-backdrop-filter:blur(26px) saturate(1.45);
+  border:1px solid var(--b-top);border-bottom-color:var(--b-bot);
+  box-shadow:0 16px 38px var(--shadow),inset 0 1px 0 var(--sheen);
+  transition:background .36s,border-color .36s,box-shadow .36s;
+}
+.glass.strong{background:var(--glass-strong);box-shadow:0 24px 60px rgba(0,0,0,.22),inset 0 1px 0 var(--sheen)}
+
+/* Fields */
+.field{
+  display:flex;align-items:center;gap:12px;height:56px;border-radius:20px;
+  padding:0 10px 0 16px;background:var(--field);
+  border:1px solid var(--b-top);border-bottom-color:var(--b-bot);
+  transition:border-color .2s,box-shadow .2s,background .36s;
+}
+.field:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+.field svg{width:19px;height:19px;color:var(--text3);flex:0 0 auto;transition:color .2s}
+.field:focus-within svg.lead{color:var(--primary)}
+.field input{
+  flex:1;min-width:0;border:0;outline:0;background:transparent;
+  color:var(--text);font:500 15px/1.2 "Be Vietnam Pro",system-ui,sans-serif;
+}
+.field input::placeholder{color:var(--text3);font-weight:400}
+.eye-btn{
+  width:38px;height:38px;border:0;border-radius:99px;background:transparent;
+  color:var(--text2);display:grid;place-items:center;cursor:pointer;
+}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+/* Remember toggle */
+.chk-row{display:flex;align-items:center;gap:10px;padding:6px 2px;cursor:pointer;user-select:none;font-size:13.5px;font-weight:500;color:var(--text2)}
+.chk{
+  width:21px;height:21px;border-radius:7px;display:grid;place-items:center;
+  background:var(--field);border:1px solid var(--b-top);transition:transform .2s var(--ease),background .2s;
+}
+.chk.on{background:linear-gradient(135deg,var(--primary),var(--primary-end));border-color:rgba(255,255,255,.35);color:#fff}
+.chk svg{width:13px;height:13px}
+
+/* Buttons */
+.btn{
+  height:54px;border-radius:22px;border:1px solid rgba(255,255,255,.36);
+  display:flex;align-items:center;justify-content:center;gap:9px;width:100%;
+  font:600 15.5px/1 "Be Vietnam Pro",system-ui,sans-serif;cursor:pointer;
+  transition:transform .18s var(--ease),opacity .2s,box-shadow .2s;
+}
+.btn:active:not(:disabled){transform:scale(.965)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.primary{
+  color:var(--on-primary);background:linear-gradient(135deg,var(--primary),var(--primary-end));
+  box-shadow:0 12px 26px color-mix(in srgb,var(--primary) 36%,transparent),inset 0 1px 0 rgba(255,255,255,.35);
+}
+.btn.secondary{
+  height:48px;border-radius:20px;color:var(--text);font-size:14.5px;
+  background:var(--glass-sub);border-color:var(--b-top);border-bottom-color:var(--b-bot);
+}
+.btn.danger{color:var(--err)}
+.btn-row{display:flex;gap:10px}
+.btn-row .btn{flex:1}
+.spinner{width:18px;height:18px;border-radius:50%;border:2.4px solid rgba(255,255,255,.28);border-top-color:#fff;animation:spin .82s linear infinite}
+.spinner.dark{border-color:color-mix(in srgb,var(--primary) 22%,transparent);border-top-color:var(--primary)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.err-pill{
+  margin-top:12px;padding:11px 14px;border-radius:16px;
+  background:var(--err-bg);border:1px solid color-mix(in srgb,var(--err) 25%,transparent);
+  color:var(--err-tx);font-size:13px;font-weight:500;display:none;
+}
+.err-pill.show{display:block}
+
+/* Saved accounts */
+.saved-wrap{margin-top:22px}
+.saved-card{padding:6px 8px;border-radius:26px}
+.saved-row{
+  display:flex;align-items:center;gap:12px;padding:10px;border-radius:18px;cursor:pointer;
+  transition:background .15s;
+}
+.saved-row:hover{background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.saved-row+.saved-row{border-top:1px solid var(--div)}
+.mono{
+  width:38px;height:38px;border-radius:99px;display:grid;place-items:center;flex:0 0 auto;
+  background:linear-gradient(135deg,var(--primary),var(--primary-end));
+  color:#fff;font:500 14px/1 Unbounded,system-ui,sans-serif;border:1px solid rgba(255,255,255,.32);
+}
+.saved-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:600}
+.x-btn{
+  width:32px;height:32px;border-radius:99px;border:0;background:transparent;
+  color:var(--text3);display:grid;place-items:center;cursor:pointer;
+}
+.x-btn:hover{background:var(--glass-sub);color:var(--text)}
+
+/* Avatar changer */
+.acct-pill{
+  display:inline-flex;align-items:center;gap:9px;margin:0 auto 20px;padding:6px 14px 6px 6px;
+  border-radius:99px;background:var(--glass);border:1px solid var(--b-top);
+  backdrop-filter:blur(20px);font-size:13.5px;font-weight:600;
+}
+.acct-pill .mono{width:28px;height:28px;font-size:11px}
+.center-col{display:flex;flex-direction:column;align-items:center}
+.preview-box{
+  width:220px;height:220px;border-radius:110px;overflow:hidden;cursor:pointer;
+  display:grid;place-items:center;background:var(--field);
+  border:1.5px solid var(--b-top);box-shadow:0 18px 40px var(--shadow);
+  transition:border-radius .45s var(--ease),transform .2s var(--ease);
+}
+.preview-box.square{border-radius:36px}
+.preview-box:active{transform:scale(.97)}
+.preview-box img{width:100%;height:100%;object-fit:cover;display:block}
+.preview-empty{display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--text2);font-size:14.5px;font-weight:600}
+.preview-empty .ic{width:64px;height:64px;border-radius:99px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 13%,transparent);color:var(--primary)}
+
+/* Modals */
+.modal{
+  position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:var(--scrim);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  opacity:0;pointer-events:none;transition:opacity .22s;
+}
+.modal.open{opacity:1;pointer-events:auto}
+.modal .glass{width:100%;max-width:410px;transform:scale(.91);transition:transform .32s var(--ease)}
+.modal.open .glass{transform:none}
+.m-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.m-head h3{margin:0;font:500 19px/1.2 Unbounded,system-ui,sans-serif}
+.ic-btn{
+  width:36px;height:36px;border-radius:99px;border:1px solid var(--b-top);
+  background:var(--glass-sub);color:var(--text);display:grid;place-items:center;cursor:pointer;
+}
+
+/* Segmented theme switch */
+.seg{
+  position:relative;display:grid;grid-template-columns:1fr 1fr;height:48px;padding:4px;
+  border-radius:99px;background:var(--glass-sub);border:1px solid var(--b-top);
+}
+.seg .thumb{
+  position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:99px;
+  background:linear-gradient(135deg,var(--primary),var(--primary-end));
+  box-shadow:0 6px 18px color-mix(in srgb,var(--primary) 28%,transparent);
+  transition:transform .34s cubic-bezier(.34,1.35,.5,1);
+}
+html[data-theme="dark"] .seg .thumb{transform:translateX(100%)}
+.seg button{
+  position:relative;z-index:1;border:0;background:transparent;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  font:600 14px/1 "Be Vietnam Pro",system-ui,sans-serif;color:var(--text2);transition:color .25s;
+}
+.seg button.active{color:#fff}
+.divider{height:1px;background:var(--div);margin:16px 0}
+
+/* VietQR Donate Card */
+.qr-card{
+  display:flex;flex-direction:column;align-items:center;padding:14px;border-radius:22px;
+  background:var(--glass-sub);border:1px solid var(--b-top);cursor:pointer;gap:10px;
+}
+.qr-box{width:164px;height:164px;padding:8px;border-radius:16px;background:#fff;display:grid;place-items:center}
+.qr-box img{width:100%;height:100%;object-fit:contain;display:block}
+.link-row{
+  width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:20px;
+  background:var(--glass-sub);border:1px solid var(--b-top);cursor:pointer;text-decoration:none;color:inherit;
+}
+.link-row .icon-wrap{width:38px;height:38px;border-radius:99px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 14%,transparent);color:var(--primary);flex:0 0 auto}
+.link-meta{flex:1;min-width:0}
+.link-meta small{display:block;font-size:12px;font-weight:500;color:var(--text2)}
+.link-meta strong{display:block;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Cropper */
+.crop-view{
+  position:relative;width:100%;aspect-ratio:1/1;border-radius:24px;overflow:hidden;
+  background:#0e1334;touch-action:none;user-select:none;cursor:grab;
+}
+html[data-theme="dark"] .crop-view{background:#18080d}
+.crop-view:active{cursor:grabbing}
+.crop-view canvas{width:100%;height:100%;display:block}
+.chip-row{display:flex;gap:8px;margin:14px 0}
+.chip{
+  flex:1;height:38px;padding:0 8px;border-radius:14px;border:1px solid var(--b-top);
+  background:var(--glass-sub);color:var(--text);font:600 12px/1 "Be Vietnam Pro",system-ui,sans-serif;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;
+}
+.chip.on{background:color-mix(in srgb,var(--primary) 18%,transparent);border-color:color-mix(in srgb,var(--primary) 55%,transparent);color:var(--primary)}
+.chip.icon{flex:0 0 38px;padding:0}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+
+/* Captcha & Success */
+.captcha-img-box{height:82px;border-radius:18px;background:#fff;display:grid;place-items:center;overflow:hidden;margin-bottom:14px}
+.captcha-img-box img{max-width:100%;max-height:72px;object-fit:contain}
+.ok-preview{position:relative;width:116px;height:116px;margin:0 auto 16px}
+.ok-preview img{width:100%;height:100%;border-radius:99px;object-fit:cover;border:2px solid color-mix(in srgb,var(--ok) 65%,transparent)}
+.ok-badge{position:absolute;right:0;bottom:0;width:34px;height:34px;border-radius:99px;background:var(--ok);color:#fff;display:grid;place-items:center;border:2px solid var(--glass-strong)}
+input[type="file"]{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="intro-cv"></canvas>
+<h1 id="intro-word" aria-label="duvansi"></h1>
+
+<main id="app">
+  <div class="backdrop"><div class="blob a"></div><div class="blob b"></div></div>
+  <header>
+    <div class="header-inner">
+      <div id="header-word">du<em>v</em>ansi</div>
+      <button class="menu-btn" id="open-menu" aria-label="Menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4.5 8.5h15M4.5 15.5h10"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="col">
+      <!-- LOGIN SCREEN -->
+      <section class="screen active" id="screen-login">
+        <h2 class="title r" style="--d:0">Đăng nhập</h2>
+        <div class="glass r" style="--d:1">
+          <div class="stack">
+            <label class="field">
+              <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.2" r="4"/><path d="M4.5 20.5c0-3.6 3.36-6.3 7.5-6.3s7.5 2.7 7.5 6.3"/></svg>
+              <input id="inp-user" type="text" placeholder="Tài khoản Garena" autocomplete="username">
+            </label>
+            <label class="field">
+              <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5v-3a4 4 0 0 1 8 0v3"/></svg>
+              <input id="inp-pass" type="password" placeholder="Mật khẩu" autocomplete="current-password">
+              <button class="eye-btn" type="button" id="toggle-pass" aria-label="Hiện/ẩn mật khẩu">
+                <svg id="eye-ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12c2.2-4.2 5.6-6.2 9.5-6.2s7.3 2 9.5 6.2c-2.2 4.2-5.6 6.2-9.5 6.2S4.7 16.2 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+              </button>
+            </label>
+          </div>
+          <div class="chk-row" id="chk-remember-row" style="margin-top:10px">
+            <div class="chk on" id="chk-remember"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.8 4.7L19.2 7.2"/></svg></div>
+            <span>Ghi nhớ tài khoản</span>
+          </div>
+          <div class="err-pill" id="login-err"></div>
+          <button class="btn primary" id="btn-login" style="margin-top:16px">Đăng nhập</button>
+        </div>
+
+        <div class="saved-wrap r" id="saved-wrap" style="--d:2;display:none">
+          <div class="sec-label">Tài khoản đã lưu</div>
+          <div class="glass saved-card" id="saved-list"></div>
+        </div>
+      </section>
+
+      <!-- AVATAR CHANGER SCREEN -->
+      <section class="screen" id="screen-changer">
+        <div class="center-col">
+          <div class="acct-pill">
+            <div class="mono" id="active-mono">G</div>
+            <span id="active-name"></span>
+          </div>
+          <div class="glass" style="width:100%;padding:24px">
+            <div class="center-col">
+              <div class="preview-box" id="preview-box" title="Chạm để đổi khung tròn / vuông">
+                <div class="preview-empty" id="preview-empty">
+                  <div class="ic">
+                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.8 16.2l5-4.8 4.4 4.1 2.8-2.7 4.2 4"/><circle cx="9.2" cy="8.3" r="1.2"/></svg>
+                  </div>
+                  <span>Chọn ảnh</span>
+                </div>
+                <img id="preview-img" alt="Xem trước avatar" style="display:none">
+              </div>
+              <input type="file" id="file-input" accept="image/*">
+              <div style="width:100%;margin-top:22px" class="btn-row">
+                <button class="btn secondary" id="btn-pick">Chọn ảnh</button>
+                <button class="btn secondary" id="btn-recrop" style="display:none">Cắt lại</button>
+              </div>
+              <div class="err-pill" id="change-err" style="width:100%"></div>
+              <button class="btn primary" id="btn-upload" style="margin-top:12px" disabled>Đổi avatar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- MENU MODAL -->
+<div class="modal" id="modal-menu">
+  <div class="glass strong">
+    <div class="m-head">
+      <h3>Menu</h3>
+      <button class="ic-btn" data-close="modal-menu" aria-label="Đóng">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+    <div class="sec-label" style="margin-left:4px;margin-bottom:8px">Giao diện</div>
+    <div class="seg">
+      <div class="thumb"></div>
+      <button type="button" id="theme-light" class="active">Sáng</button>
+      <button type="button" id="theme-dark">Tối</button>
+    </div>
+    <div class="divider"></div>
+    <div class="qr-card" id="donate-card" title="Chạm để sao chép số tài khoản">
+      <div class="qr-box"><img src="/api/v1/donate-qr" alt="VietQR Techcombank 9991462006"></div>
+      <div class="link-row" style="padding:0;background:transparent;border:0">
+        <div class="link-meta">
+          <small>Donate · Techcombank</small>
+          <strong>9991462006</strong>
+        </div>
+        <span id="copy-ico" style="color:var(--primary)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="9" width="11" height="11.5" rx="2"/><path d="M6.2 15.2h-.4A1.8 1.8 0 0 1 4 13.4V5.8A1.8 1.8 0 0 1 5.8 4h7.6a1.8 1.8 0 0 1 1.8 1.8v.6"/></svg>
+        </span>
+      </div>
+    </div>
+    <div style="height:10px"></div>
+    <a class="link-row" href="https://www.facebook.com/dusi146/" target="_blank" rel="noopener noreferrer">
+      <div class="icon-wrap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M19.2 4.8L11 13M10.5 6.5h-4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-4"/></svg></div>
+      <div class="link-meta"><small>Facebook</small><strong>facebook.com/dusi146</strong></div>
+    </a>
+    <div id="menu-logout-wrap" style="display:none">
+      <div class="divider"></div>
+      <button class="btn secondary danger" id="btn-logout">Đăng xuất</button>
+    </div>
+  </div>
+</div>
+
+<!-- CROP MODAL -->
+<div class="modal" id="modal-crop">
+  <div class="glass strong" style="padding:18px">
+    <div class="m-head" style="margin-bottom:14px">
+      <h3>Cắt ảnh</h3>
+      <button class="ic-btn" data-close="modal-crop" aria-label="Đóng">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+    <div class="crop-view" id="crop-view"><canvas id="crop-cv"></canvas></div>
+    <div class="chip-row">
+      <button class="chip" id="crop-fit-btn">Lấp đầy</button>
+      <button class="chip on" id="crop-shape-btn">Tròn</button>
+      <button class="chip icon" id="crop-rot-btn" title="Xoay 90°">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5.5V10h-4.5M19.6 9.9A7.8 7.8 0 1 0 19.3 14.5"/></svg>
+      </button>
+      <button class="chip" id="crop-reset-btn" disabled>Đặt lại</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn secondary" data-close="modal-crop">Huỷ</button>
+      <button class="btn primary" id="crop-apply-btn" style="height:48px;border-radius:20px">Dùng ảnh</button>
+    </div>
+  </div>
+</div>
+
+<!-- CAPTCHA MODAL -->
+<div class="modal" id="modal-captcha">
+  <div class="glass strong">
+    <div class="m-head" style="margin-bottom:14px"><h3>Xác minh</h3></div>
+    <div class="captcha-img-box"><img id="captcha-img" alt="Mã xác minh"></div>
+    <label class="field">
+      <input id="inp-captcha" type="text" placeholder="Mã xác minh" autocomplete="off">
+    </label>
+    <div class="err-pill" id="captcha-err"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn secondary" id="btn-cap-cancel">Huỷ</button>
+      <button class="btn primary" id="btn-cap-ok" style="height:48px;border-radius:20px">Xác minh</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUCCESS MODAL -->
+<div class="modal" id="modal-success">
+  <div class="glass strong" style="text-align:center;padding:24px">
+    <div class="ok-preview">
+      <img id="ok-img" alt="Avatar mới">
+      <div class="ok-badge"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.8 4.7L19.2 7.2"/></svg></div>
+    </div>
+    <h3 style="margin:0 0 20px;font:500 20px/1.25 Unbounded,system-ui,sans-serif">Đã đổi avatar</h3>
+    <button class="btn primary" data-close="modal-success">Xong</button>
+  </div>
+</div>
+
+<script>
+// ==================== THEME (DEFAULT: LIGHT) ====================
+const THEME_KEY='duvansi_theme_mode',SAVED_KEY='duvansi_saved_accounts';
+function applyTheme(mode){
+  const dark=mode==='dark';
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light');
+  document.getElementById('theme-light').classList.toggle('active',!dark);
+  document.getElementById('theme-dark').classList.toggle('active',dark);
+  localStorage.setItem(THEME_KEY,dark?'dark':'light');
+  introDirty=true;
+}
+let introDirty=true;
+applyTheme(localStorage.getItem(THEME_KEY)==='dark'?'dark':'light');
+document.getElementById('theme-light').onclick=()=>applyTheme('light');
+document.getElementById('theme-dark').onclick=()=>applyTheme('dark');
+
+// ==================== EXACT DUVANSI WEBGL INTRO ====================
+(()=>{
+const cv=document.getElementById('intro-cv'),word=document.getElementById('intro-word'),slot=document.getElementById('header-word'),sc=document.createElement('canvas'),x=sc.getContext('2d');
+[...'duvansi'].forEach((c,i)=>{const s=document.createElement('span');s.textContent=c;s.style.setProperty('--i',i);word.append(s)});
+const D=new Path2D('M175 350 H222 C292 350 335 394 335 457.5 C335 521 292 565 222 565 H175 Z');
+const S=new Path2D('M525 378 C515 359 495 350 468 350 C433 350 410 370 410 400 C410 435 440 445 470 455 C508 467 532 482 532 515 C532 546 505 565 468 565 C438 565 415 553 405 532');
+const C=[[88,404,1],[130,383,1],[178,381,1],[224,402,0],[262,455,-1],[298,516,-1],[326,562,-1],[362,592,0],[399,578,1],[427,546,1],[454,508,0],[488,468,-1],[520,427,-1],[562,389,0],[615,374,1],[657,406,1],[661,472,1],[624,538,1],[562,579,1]];
+const STEP=30,M=420;
+const HEAD=`precision highp float;uniform sampler2D T;uniform vec2 R;uniform vec3 C,G1,G2;uniform float t,K;
+vec4 tx(vec2 p){return texture2D(T,clamp(p/R,0.,1.));}
+float glow(vec2 p,vec2 c){float v=max(0.,1.-length(p-c*R)/(max(R.x,R.y)*.5));return v*v*(3.-2.*v);}
+vec3 bg(vec2 p){
+ vec3 c=mix(C,G1,.75*glow(p,vec2(.92+.05*sin(t*.7),.2+.04*cos(t*.5))));
+ return mix(c,G2,.6*glow(p,vec2(.06+.05*cos(t*.6),.68+.04*sin(t*.8))));
+}`;
+const BG=HEAD+`uniform vec3 LLow,LHigh;void main(){
+ vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec4 m=tx(p);
+ vec3 col=bg(p)*(1.-.42*m.g);
+ col=mix(col,mix(LLow,LHigh,tx(p+vec2(5.,6.)*K).r),m.r);
+ col+=(fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;
+ gl_FragColor=vec4(col,1.);
+}`;
+const VS=`attribute vec2 c,n;attribute vec3 a;uniform vec2 R,O;uniform float W;
+varying vec2 vn;varying float vd,vr,vz;
+void main(){vd=a.x*(a.y*W+1.5);vr=a.y;vz=a.z;vn=n;vec2 p=c+n*vd+O;gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.);}`;
+const RF=HEAD+`uniform float W;uniform vec3 TA,TB,SH,LHigh;varying vec2 vn;varying float vd,vr,vz;
+vec3 see(vec2 q,float k){return mix(bg(q),mix(LHigh,vec3(.97,.98,1.),.5),tx(q).r*k);}
+void main(){
+ vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);vec4 m=tx(p);
+ float under=step(vz,0.),k=1.-under,d=abs(vd);
+ if(W>1.){gl_FragColor=vec4(SH,.3*(1.-smoothstep(vr*.1,vr*W,d))*(1.-under*m.r));return;}
+ float e=clamp(d/max(vr,1.),0.,1.);vec2 nn=vn*(vd>=0.?1.:-1.);
+ vec2 o=-nn*e*e*e*e*vr*1.2;
+ vec3 g=vec3(see(p+o*1.2,k).r,see(p+o,k).g,see(p+o*.8,k).b);
+ vec3 tint=mix(TA,TB,smoothstep(.25,.8,p.x/R.x));
+ g=mix(g,tint,.3+.12*m.r*k);
+ vec2 L=vec2(-.5,-.866);float lit=max(dot(nn,L),0.),bk=max(dot(nn,-L),0.);
+ g*=1.-.3*e*e*(1.-lit);
+ g=mix(g,tint*.6,e*e*.4*m.r*k);
+ g+=smoothstep(.6,1.,e)*(.14+.8*lit*lit+.5*bk*bk*bk);
+ float sp=(e-.45)/.14;g+=.55*lit*exp(-sp*sp);
+ g*=1.-.5*m.g*under;
+ gl_FragColor=vec4(g,clamp(vr-d+.5,0.,1.)*(1.-under*m.r));
+}`;
+const gl=cv.getContext('webgl',{antialias:false,alpha:false});
+function make(vs,fs){
+  const p=gl.createProgram();
+  for(const[type,src]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s)}
+  ['c','n','a'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));
+  gl.linkProgram(p);return gl.getProgramParameter(p,gl.LINK_STATUS)&&p;
+}
+const pb=gl&&make('attribute vec2 c;void main(){gl_Position=vec4(c,0.,1.);}',BG),pr=gl&&make(VS,RF);
+const ok=!!(pb&&pr);
+let quad,rib;
+if(ok){
+  quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  rib=gl.createBuffer();
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  for(const[a,b]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+}
+const clamp=v=>Math.max(0,Math.min(1,v));
+const ease=v=>v*v*v*(v*(v*6-15)+10);
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,s=1,ox=0,oy=0,start=performance.now(),goAt=0,done=false;
+const data=new Float32Array(M*14);
+function pal(){
+  return document.documentElement.getAttribute('data-theme')==='dark'
+    ? {C:[.227,.067,.122],G1:[.62,.14,.30],G2:[.36,.11,.28],LL:[.92,.78,.84],LH:[1,.96,.98],TA:[1,.68,.78],TB:[.95,.75,.62],SH:[.10,0,.04]}
+    : {C:[.114,.184,.820],G1:[.52,.27,1],G2:[0,.66,1],LL:[.82,.86,1],LH:[1,1,1],TA:[.45,.93,1],TB:[1,.63,.9],SH:[0,0,.14]};
+}
+function letters(t){
+  x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.shadowColor='transparent';
+  x.fillStyle='#000';x.fillRect(0,0,W,H);
+  x.setTransform(s,0,0,s,ox,oy);x.globalCompositeOperation='lighter';
+  x.lineCap=x.lineJoin='round';x.lineWidth=44;x.strokeStyle='#f00';
+  x.shadowColor='#0f0';x.shadowBlur=26*s;x.shadowOffsetX=6*s;x.shadowOffsetY=18*s;
+  for(const[path,L,p]of[[D,720,ease(clamp((t-.15)/1))],[S,460,ease(clamp((t-.6)/.95))]]){
+    if(p>0){x.setLineDash(p<1?[L*p,2000]:[]);x.stroke(path)}
+  }
+}
+function spline(vx,vy){
+  const all=[...C,[505,618,1],[vx+36,vy-36,1],[vx,vy,1]],end=all[all.length-1];
+  const P=[all[0],all[0],...all,end,end],out=[];
+  for(let j=0;j<P.length-3;j++)for(let i=0;i<STEP;i++){
+    const t=i/STEP,u=1-t,w=[u*u*u,3*t*t*t-6*t*t+4,-3*t*t*t+3*t*t+3*t+1,t*t*t];
+    out.push([0,1,2].map(k=>(w[0]*P[j][k]+w[1]*P[j+1][k]+w[2]*P[j+2][k]+w[3]*P[j+3][k])/6));
+  }
+  out.push(end);return out;
+}
+function ribbon(t,dpr){
+  const sp=word.children[2];
+  const dense=spline(((sp.offsetLeft+sp.offsetWidth/2)*dpr-ox)/s,((word.offsetTop+word.offsetHeight*.55)*dpr-oy)/s);
+  const len=[0];
+  for(let i=1;i<dense.length;i++)len.push(len[i-1]+Math.hypot(dense[i][0]-dense[i-1][0],dense[i][1]-dense[i-1][1]));
+  const total=len[len.length-1],weave=len[C.length*STEP];
+  const head=weave*ease(clamp((t-1.2)/2.2))+(total-weave)*ease(clamp((t-3.8)/.8));
+  const tail=total*ease(clamp((t-3.85)/1.05));
+  if(head-tail<3)return false;
+  const amp=(1.5+9*Math.exp(-Math.max(0,t-1.2)*.9))*(1-clamp((t-3.6)/.5)),pts=[];
+  for(let i=0,j=1;i<M;i++){
+    const L=tail+(head-tail)*i/(M-1);
+    while(j<len.length-1&&len[j]<L)j++;
+    const a=dense[j-1],b=dense[j],seg=len[j]-len[j-1]||1,f=clamp((L-len[j-1])/seg);
+    const o=Math.sin(L*.022-t*2.6)*amp*Math.sin(Math.PI*clamp(L/weave));
+    pts.push([a[0]+(b[0]-a[0])*f-(b[1]-a[1])/seg*o,a[1]+(b[1]-a[1])*f+(b[0]-a[0])/seg*o,a[2]+(b[2]-a[2])*f]);
+  }
+  const grow=Math.min(1,(head-tail)/160);
+  let nx=0,ny=1;
+  pts.forEach((p,i)=>{
+    const a=pts[Math.max(0,i-2)],b=pts[Math.min(M-1,i+2)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);
+    if(l>.01){nx=-dy/l;ny=dx/l}
+    const r=(.4+13.6*Math.pow(Math.max(0,Math.sin(Math.PI*i/(M-1))),.65))*(1+.18*p[2])*grow*s;
+    for(const side of[-1,1])data.set([ox+p[0]*s,oy+p[1]*s,nx,ny,side,r,p[2]],i*14+(side>0?7:0));
+  });
+  return true;
+}
+function enter(){
+  if(goAt)return;
+  goAt=performance.now();
+  word.classList.add('on','lit');
+  word.style.transform=`translateY(${slot.getBoundingClientRect().top-parseFloat(word.style.top)}px) scale(.6)`;
+  document.body.classList.add('go');
+  setTimeout(()=>{done=true;document.body.classList.add('intro-done')},1150);
+}
+function frame(now){
+  if(done)return;
+  requestAnimationFrame(frame);
+  const t=(now-start)/1000+(still?5:0),dpr=Math.min(devicePixelRatio||1,3);
+  const w=Math.round(cv.clientWidth*dpr),h=Math.round(cv.clientHeight*dpr);
+  if(w!==W||h!==H){
+    W=sc.width=cv.width=w;H=sc.height=cv.height=h;introDirty=true;
+    s=Math.min(W/610,H*.55/400);ox=W/2-378*s;oy=H*.44-480*s;
+    word.style.top=(oy+602*s)/dpr+'px';
+  }
+  if(t>2.5)word.classList.add('on');
+  if(t>4.7)word.classList.add('lit');
+  if(t>5.6&&!goAt)enter();
+  if(!ok)return;
+  if(introDirty||t<1.8){letters(t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,sc);introDirty=false}
+  const p=pal();
+  gl.viewport(0,0,W,H);gl.disable(gl.BLEND);
+  gl.useProgram(pb);
+  const ub=n=>gl.getUniformLocation(pb,n);
+  gl.uniform2f(ub('R'),W,H);gl.uniform3f(ub('C'),...p.C);gl.uniform3f(ub('G1'),...p.G1);gl.uniform3f(ub('G2'),...p.G2);
+  gl.uniform3f(ub('LLow'),...p.LL);gl.uniform3f(ub('LHigh'),...p.LH);gl.uniform1f(ub('t'),t);gl.uniform1f(ub('K'),s);
+  gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);
+  gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3);
+  if(!ribbon(t,dpr))return;
+  gl.useProgram(pr);
+  const ur=n=>gl.getUniformLocation(pr,n);
+  gl.uniform2f(ur('R'),W,H);gl.uniform3f(ur('C'),...p.C);gl.uniform3f(ur('G1'),...p.G1);gl.uniform3f(ur('G2'),...p.G2);
+  gl.uniform3f(ur('TA'),...p.TA);gl.uniform3f(ur('TB'),...p.TB);gl.uniform3f(ur('SH'),...p.SH);gl.uniform3f(ur('LHigh'),...p.LH);gl.uniform1f(ur('t'),t);
+  gl.bindBuffer(gl.ARRAY_BUFFER,rib);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+  [[2,0],[2,8],[3,16]].forEach(([sz,off],i)=>{gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,sz,gl.FLOAT,false,28,off)});
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform1f(ur('W'),2);gl.uniform2f(ur('O'),4*s,16*s);gl.drawArrays(gl.TRIANGLE_STRIP,0,M*2);
+  gl.uniform1f(ur('W'),1);gl.uniform2f(ur('O'),0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,M*2);
+}
+requestAnimationFrame(frame);
+cv.addEventListener('click',()=>{if(!goAt){start=Math.min(start,performance.now()-5600);introDirty=true;enter()}});
+})();
+
+// ==================== APP STATE & API CLIENT ====================
+const ERR={
+  missing_username:'Nhập tài khoản.',missing_password:'Nhập mật khẩu.',missing_image:'Chọn một ảnh trước.',
+  invalid_argument:'Thiếu thông tin.',login_rejected:'Sai tài khoản hoặc mật khẩu.',
+  network_error:'Lỗi kết nối mạng.',server_error:'Máy chủ Garena đang bận.',http_error:'Không thể tải ảnh lên.',
+  invalid_image:'Ảnh không hợp lệ.',image_too_large:'Ảnh vượt quá 32 MB.',unsupported_format:'Định dạng ảnh chưa hỗ trợ.',
+  invalid_state:'Phiên đã hết hạn. Vui lòng đăng nhập lại.',integrity_error:'Dữ liệu phản hồi không hợp lệ.',
+  captcha_fetch_failed:'Không tải được mã xác minh.',captcha_required:'Cần xác minh lại.',
+  captcha_empty:'Nhập mã xác minh.',captcha_wrong:'Mã xác minh chưa đúng.',
+  not_logged_in:'Phiên đăng nhập chưa sẵn sàng.',internal_error:'Không thể xử lý lúc này.',
+};
+const errMsg=c=>ERR[c]||'Có lỗi xảy ra. Thử lại nhé.';
+const showErr=(id,code)=>{const el=document.getElementById(id);if(code){el.textContent=errMsg(code);el.classList.add('show')}else{el.classList.remove('show')}};
+const openModal=id=>document.getElementById(id).classList.add('open');
+const closeModal=id=>document.getElementById(id).classList.remove('open');
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeModal(b.dataset.close));
+document.getElementById('open-menu').onclick=()=>openModal('modal-menu');
+document.getElementById('modal-menu').onclick=e=>{if(e.target.id==='modal-menu')closeModal('modal-menu')};
+document.getElementById('modal-success').onclick=e=>{if(e.target.id==='modal-success')closeModal('modal-success')};
+
+let remember=true,sessionHandle=0,activeAccount='',sessionPassword='',pendingCapHandle=0,pendingAvatarRetry=false,pendingLoginUser='',pendingLoginPass='';
+let rawFile=null,cropImg=null,cropParams=null,previewBlobUrl='';
+
+// Remember toggle
+document.getElementById('chk-remember-row').onclick=()=>{
+  remember=!remember;document.getElementById('chk-remember').classList.toggle('on',remember);
+};
+// Password toggle
+const inpPass=document.getElementById('inp-pass');
+document.getElementById('toggle-pass').onclick=()=>{
+  inpPass.type=inpPass.type==='password'?'text':'password';
+};
+// Donate copy
+document.getElementById('donate-card').onclick=async()=>{
+  try{await navigator.clipboard.writeText('9991462006')}catch(_){}
+  const el=document.getElementById('copy-ico');
+  el.style.color='var(--ok)';
+  setTimeout(()=>{el.style.color='var(--primary)'},1600);
+};
+
+// Saved accounts (browser localStorage only — never stored on server)
+function loadSaved(){try{return JSON.parse(localStorage.getItem(SAVED_KEY)||'[]')}catch{return[]}}
+function saveSaved(list){localStorage.setItem(SAVED_KEY,JSON.stringify(list.slice(0,8)))}
+function renderSaved(){
+  const list=loadSaved(),wrap=document.getElementById('saved-wrap'),el=document.getElementById('saved-list');
+  if(!list.length){wrap.style.display='none';return}
+  wrap.style.display='block';el.innerHTML='';
+  list.forEach(item=>{
+    const row=document.createElement('div');row.className='saved-row';
+    const mono=document.createElement('div');mono.className='mono';mono.textContent=(item.u.trim()[0]||'G').toUpperCase();
+    const name=document.createElement('div');name.className='saved-name';name.textContent=item.u;
+    const xbtn=document.createElement('button');xbtn.className='x-btn';xbtn.type='button';xbtn.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
+    xbtn.onclick=e=>{e.stopPropagation();saveSaved(loadSaved().filter(a=>a.u.toLowerCase()!==item.u.toLowerCase()));renderSaved()};
+    row.onclick=()=>{document.getElementById('inp-user').value=item.u;inpPass.value=item.p;doLogin()};
+    row.append(mono,name,xbtn);el.append(row);
+  });
+}
+renderSaved();
+
+function setScreen(name){
+  document.getElementById('screen-login').classList.toggle('active',name==='login');
+  document.getElementById('screen-changer').classList.toggle('active',name==='changer');
+  document.getElementById('menu-logout-wrap').style.display=name==='changer'?'block':'none';
+}
+function setBtnLoading(id,on,label,idle){
+  const b=document.getElementById(id);b.disabled=on;
+  b.innerHTML=on?`<span class="spinner"></span><span>${label}</span>`:idle;
+}
+
+async function doLogin(){
+  const u=document.getElementById('inp-user').value.trim(),p=inpPass.value;
+  if(!u)return showErr('login-err','missing_username');
+  if(!p)return showErr('login-err','missing_password');
+  showErr('login-err',null);pendingAvatarRetry=false;pendingLoginUser=u;pendingLoginPass=p;
+  setBtnLoading('btn-login',true,'Đang đăng nhập…','Đăng nhập');
+  try{
+    const r=await fetch('/api/v1/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:u,password:p})});
+    handleLoginResp(await r.json(),false);
+  }catch{showErr('login-err','network_error');setBtnLoading('btn-login',false,'','Đăng nhập')}
+}
+document.getElementById('btn-login').onclick=doLogin;
+inpPass.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+
+function handleLoginResp(res,fromCap){
+  setBtnLoading('btn-login',false,'','Đăng nhập');
+  if(res.ok&&res.handle){
+    sessionHandle=res.handle;activeAccount=pendingLoginUser;sessionPassword=pendingLoginPass;
+    if(remember){
+      const next=[{u:activeAccount,p:sessionPassword,t:Date.now()},...loadSaved().filter(a=>a.u.toLowerCase()!==activeAccount.toLowerCase())];
+      saveSaved(next);renderSaved();
+    }
+    inpPass.value='';pendingCapHandle=0;closeModal('modal-captcha');
+    document.getElementById('active-mono').textContent=(activeAccount[0]||'G').toUpperCase();
+    document.getElementById('active-name').textContent=activeAccount;
+    setScreen('changer');return;
+  }
+  if(res.code==='captcha_required'&&res.handle&&res.captcha_image){
+    pendingCapHandle=res.handle;
+    document.getElementById('captcha-img').src='data:image/png;base64,'+res.captcha_image;
+    document.getElementById('inp-captcha').value='';
+    showErr('captcha-err',fromCap?'captcha_wrong':null);
+    openModal('modal-captcha');setTimeout(()=>document.getElementById('inp-captcha').focus(),100);return;
+  }
+  closeModal('modal-captcha');showErr('login-err',res.code||'internal_error');
+}
+
+document.getElementById('btn-cap-cancel').onclick=async()=>{
+  const h=pendingCapHandle;pendingCapHandle=0;pendingAvatarRetry=false;closeModal('modal-captcha');
+  if(h&&h!==sessionHandle)fetch('/api/v1/captcha/'+h,{method:'DELETE'}).catch(()=>{});
+};
+document.getElementById('btn-cap-ok').onclick=async()=>{
+  const ans=document.getElementById('inp-captcha').value.trim();
+  if(!ans)return showErr('captcha-err','captcha_empty');
+  showErr('captcha-err',null);setBtnLoading('btn-cap-ok',true,'Đang xác minh…','Xác minh');
+  try{
+    const r=await fetch('/api/v1/captcha',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:pendingCapHandle,answer:ans})});
+    const data=await r.json();setBtnLoading('btn-cap-ok',false,'','Xác minh');
+    if(pendingAvatarRetry){
+      if(data.ok&&data.handle){sessionHandle=data.handle;pendingAvatarRetry=false;pendingCapHandle=0;closeModal('modal-captcha');doUpload();return}
+      if(data.code==='captcha_required'&&data.handle&&data.captcha_image){pendingCapHandle=data.handle;document.getElementById('captcha-img').src='data:image/png;base64,'+data.captcha_image;document.getElementById('inp-captcha').value='';showErr('captcha-err','captcha_wrong');return}
+      pendingAvatarRetry=false;pendingCapHandle=0;closeModal('modal-captcha');showErr('change-err',data.code||'internal_error');
+    }else{handleLoginResp(data,true)}
+  }catch{setBtnLoading('btn-cap-ok',false,'','Xác minh');showErr('captcha-err','network_error')}
+};
+
+document.getElementById('btn-logout').onclick=async()=>{
+  const h=sessionHandle;sessionHandle=0;activeAccount='';sessionPassword='';rawFile=null;cropImg=null;cropParams=null;
+  document.getElementById('preview-img').style.display='none';document.getElementById('preview-empty').style.display='flex';
+  document.getElementById('btn-pick').textContent='Chọn ảnh';document.getElementById('btn-recrop').style.display='none';
+  document.getElementById('btn-upload').disabled=true;showErr('change-err',null);
+  closeModal('modal-menu');setScreen('login');
+  if(h)fetch('/api/v1/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({handle:h})}).catch(()=>{});
+};
+
+// Preview circle/square toggle
+const previewBox=document.getElementById('preview-box');
+previewBox.onclick=()=>{if(previewBlobUrl){previewBox.classList.toggle('square')}else{document.getElementById('file-input').click()}};
+document.getElementById('btn-pick').onclick=()=>document.getElementById('file-input').click();
+document.getElementById('btn-recrop').onclick=()=>{if(cropImg)openCropper()};
+document.getElementById('file-input').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;e.target.value='';
+  if(f.size>32*1024*1024)return showErr('change-err','image_too_large');
+  showErr('change-err',null);rawFile=f;
+  const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=()=>{URL.revokeObjectURL(url);cropImg=img;openCropper()};
+  img.onerror=()=>{URL.revokeObjectURL(url);showErr('change-err','image_loading')};
+  img.src=url;
+};
+
+// ==================== INTERACTIVE LIQUID GLASS CROPPER ====================
+const cropCv=document.getElementById('crop-cv'),cctx=cropCv.getContext('2d');
+let cRot=0,cFit=false,cCirc=true,cZoom=1,cPanX=0,cPanY=0,cDown=false,cPts=new Map(),cPinchDist=0,cPinchZoom=1,cLast=null;
+
+function orientedSize(){return(cRot%180===0)?[cropImg.naturalWidth,cropImg.naturalHeight]:[cropImg.naturalHeight,cropImg.naturalWidth]}
+function clampCrop(px,py,z){
+  const S=cropCv.width,[iw,ih]=orientedSize();
+  const base=cFit?Math.min(S/iw,S/ih):Math.max(S/iw,S/ih);
+  const sc=base*z,dw=iw*sc,dh=ih*sc;
+  const mx=cFit?Math.max(Math.max(0,(dw-S)/2),(S-dw)*.25):Math.max(0,(dw-S)/2);
+  const my=cFit?Math.max(Math.max(0,(dh-S)/2),(S-dh)*.25):Math.max(0,(dh-S)/2);
+  return[Math.max(-mx,Math.min(mx,px)),Math.max(-my,Math.min(my,py))];
+}
+function drawCrop(){
+  if(!cropImg)return;
+  const rect=cropCv.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+  const S=Math.max(320,Math.round(rect.width*dpr));
+  if(cropCv.width!==S||cropCv.height!==S){cropCv.width=cropCv.height=S}
+  const [iw,ih]=orientedSize(),base=cFit?Math.min(S/iw,S/ih):Math.max(S/iw,S/ih),sc=base*cZoom;
+  cctx.clearRect(0,0,S,S);
+  cctx.fillStyle=document.documentElement.getAttribute('data-theme')==='dark'?'#18080d':'#0e1334';
+  cctx.fillRect(0,0,S,S);
+  if(cFit){
+    cctx.save();cctx.filter='blur(24px)';const bs=Math.max(S/cropImg.naturalWidth,S/cropImg.naturalHeight)*1.08;
+    cctx.translate(S/2,S/2);cctx.rotate(cRot*Math.PI/180);
+    cctx.drawImage(cropImg,-cropImg.naturalWidth*bs/2,-cropImg.naturalHeight*bs/2,cropImg.naturalWidth*bs,cropImg.naturalHeight*bs);
+    cctx.restore();cctx.fillStyle='rgba(0,0,0,.19)';cctx.fillRect(0,0,S,S);
+  }
+  cctx.save();cctx.translate(S/2+cPanX,S/2+cPanY);cctx.rotate(cRot*Math.PI/180);
+  cctx.imageSmoothingEnabled=true;cctx.imageSmoothingQuality='high';
+  cctx.drawImage(cropImg,-cropImg.naturalWidth*sc/2,-cropImg.naturalHeight*sc/2,cropImg.naturalWidth*sc,cropImg.naturalHeight*sc);
+  cctx.restore();
+
+  // Cutout mask
+  cctx.save();cctx.fillStyle='rgba(0,0,0,.46)';cctx.beginPath();cctx.rect(0,0,S,S);
+  if(cCirc){cctx.arc(S/2,S/2,S/2,0,Math.PI*2,true)}
+  else{cctx.roundRect(0,0,S,S,24*dpr);cctx.closePath()}
+  cctx.fill('evenodd');cctx.restore();
+
+  // Rule of thirds grid
+  cctx.save();cctx.strokeStyle=`rgba(255,255,255,${cDown?.52:.16})`;cctx.lineWidth=dpr;
+  for(const k of[1/3,2/3]){cctx.beginPath();cctx.moveTo(S*k,0);cctx.lineTo(S*k,S);cctx.moveTo(0,S*k);cctx.lineTo(S,S*k);cctx.stroke()}
+  cctx.strokeStyle='rgba(255,255,255,.72)';cctx.lineWidth=1.5*dpr;cctx.beginPath();
+  if(cCirc)cctx.arc(S/2,S/2,S/2-.75*dpr,0,Math.PI*2);else cctx.roundRect(.75*dpr,.75*dpr,S-1.5*dpr,S-1.5*dpr,24*dpr);
+  cctx.stroke();cctx.restore();
+  document.getElementById('crop-reset-btn').disabled=cZoom===1&&cPanX===0&&cPanY===0&&cRot===0;
+}
+function openCropper(){
+  cRot=0;cFit=false;cCirc=!previewBox.classList.contains('square');cZoom=1;cPanX=0;cPanY=0;
+  document.getElementById('crop-fit-btn').textContent='Lấp đầy';document.getElementById('crop-fit-btn').classList.remove('on');
+  document.getElementById('crop-shape-btn').textContent=cCirc?'Tròn':'Vuông';document.getElementById('crop-shape-btn').classList.toggle('on',cCirc);
+  openModal('modal-crop');requestAnimationFrame(drawCrop);
+}
+document.getElementById('crop-fit-btn').onclick=()=>{cFit=!cFit;cZoom=1;cPanX=0;cPanY=0;const b=document.getElementById('crop-fit-btn');b.textContent=cFit?'Vừa':'Lấp đầy';b.classList.toggle('on',cFit);drawCrop()};
+document.getElementById('crop-shape-btn').onclick=()=>{cCirc=!cCirc;const b=document.getElementById('crop-shape-btn');b.textContent=cCirc?'Tròn':'Vuông';b.classList.toggle('on',cCirc);drawCrop()};
+document.getElementById('crop-rot-btn').onclick=()=>{cRot=(cRot+90)%360;cZoom=1;cPanX=0;cPanY=0;drawCrop()};
+document.getElementById('crop-reset-btn').onclick=()=>{cRot=0;cZoom=1;cPanX=0;cPanY=0;drawCrop()};
+
+const cvBox=document.getElementById('crop-view');
+cvBox.addEventListener('pointerdown',e=>{cvBox.setPointerCapture(e.pointerId);cPts.set(e.pointerId,{x:e.clientX,y:e.clientY});cDown=true;if(cPts.size===2){const[a,b]=[...cPts.values()];cPinchDist=Math.hypot(a.x-b.x,a.y-b.y);cPinchZoom=cZoom}cLast={x:e.clientX,y:e.clientY};drawCrop()});
+cvBox.addEventListener('pointermove',e=>{
+  if(!cPts.has(e.pointerId))return;
+  const prev=cPts.get(e.pointerId);cPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const dpr=cropCv.width/Math.max(1,cropCv.getBoundingClientRect().width);
+  if(cPts.size===2){
+    const[a,b]=[...cPts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(cPinchDist>0){cZoom=Math.max(1,Math.min(cFit?4:5,cPinchZoom*(d/cPinchDist)));[cPanX,cPanY]=clampCrop(cPanX,cPanY,cZoom)}
+  }else if(cPts.size===1){
+    [cPanX,cPanY]=clampCrop(cPanX+(e.clientX-prev.x)*dpr,cPanY+(e.clientY-prev.y)*dpr,cZoom);
+  }
+  drawCrop();
+});
+const endPt=e=>{cPts.delete(e.pointerId);cDown=cPts.size>0;drawCrop()};
+cvBox.addEventListener('pointerup',endPt);cvBox.addEventListener('pointercancel',endPt);
+cvBox.addEventListener('wheel',e=>{e.preventDefault();cZoom=Math.max(1,Math.min(cFit?4:5,cZoom*(e.deltaY<0?1.1:.91)));[cPanX,cPanY]=clampCrop(cPanX,cPanY,cZoom);drawCrop()},{passive:false});
+cvBox.addEventListener('dblclick',()=>{cZoom=cZoom>1.2?1:2;[cPanX,cPanY]=cZoom===1?[0,0]:clampCrop(cPanX,cPanY,cZoom);drawCrop()});
+
+function appendCropFields(fd,p){
+  fd.append('rotation',String(p.rotation));
+  fd.append('fit_mode',p.fit?'1':'0');
+  if(p.fit){fd.append('fit_center_x',p.fcx);fd.append('fit_center_y',p.fcy);fd.append('fit_width',p.fw);fd.append('fit_height',p.fh)}
+  else{fd.append('crop_x',p.x);fd.append('crop_y',p.y);fd.append('crop_w',p.w);fd.append('crop_h',p.h)}
+}
+document.getElementById('crop-apply-btn').onclick=async()=>{
+  if(!rawFile||!cropImg)return;
+  const S=cropCv.width,[iw,ih]=orientedSize(),base=cFit?Math.min(S/iw,S/ih):Math.max(S/iw,S/ih),sc=base*cZoom;
+  if(cFit){
+    cropParams={fit:true,rotation:cRot,fcx:((S/2+cPanX)/S).toFixed(6),fcy:((S/2+cPanY)/S).toFixed(6),fw:((iw*sc)/S).toFixed(6),fh:((ih*sc)/S).toFixed(6)};
+  }else{
+    const ss=S/sc,cx=iw/2-cPanX/sc,cy=ih/2-cPanY/sc;
+    const lx=Math.max(0,Math.min(iw-ss,cx-ss/2)),ty=Math.max(0,Math.min(ih-ss,cy-ss/2));
+    cropParams={fit:false,rotation:cRot,x:(lx/iw).toFixed(6),y:(ty/ih).toFixed(6),w:Math.min(1,Math.max(.01,ss/iw)).toFixed(6),h:Math.min(1,Math.max(.01,ss/ih)).toFixed(6)};
+  }
+  closeModal('modal-crop');
+  const fd=new FormData();fd.append('image',rawFile);appendCropFields(fd,cropParams);
+  try{
+    const r=await fetch('/api/v1/image/prepare',{method:'POST',body:fd});
+    if(!r.ok){const j=await r.json().catch(()=>({}));return showErr('change-err',j.code||'image_loading')}
+    const blob=await r.blob();
+    if(previewBlobUrl)URL.revokeObjectURL(previewBlobUrl);
+    previewBlobUrl=URL.createObjectURL(blob);
+    document.getElementById('preview-img').src=previewBlobUrl;
+    document.getElementById('preview-img').style.display='block';
+    document.getElementById('preview-empty').style.display='none';
+    document.getElementById('ok-img').src=previewBlobUrl;
+    document.getElementById('btn-pick').textContent='Đổi ảnh';
+    document.getElementById('btn-recrop').style.display='flex';
+    document.getElementById('btn-upload').disabled=false;
+    showErr('change-err',null);
+  }catch{showErr('change-err','network_error')}
+};
+
+async function doUpload(){
+  if(!rawFile||!cropParams)return showErr('change-err','missing_image');
+  showErr('change-err',null);setBtnLoading('btn-upload',true,'Đang cập nhật…','Đổi avatar');
+  const send=async h=>{
+    const fd=new FormData();fd.append('handle',String(h));fd.append('image',rawFile);fd.append('model','WebAPI');
+    appendCropFields(fd,cropParams);
+    const r=await fetch('/api/v1/avatar/session',{method:'POST',body:fd});return r.json();
+  };
+  try{
+    let res=await send(sessionHandle);
+    if(!res.ok&&['invalid_state','not_logged_in','network_error'].includes(res.code)&&sessionPassword){
+      const rl=await (await fetch('/api/v1/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:activeAccount,password:sessionPassword})})).json();
+      if(rl.ok&&rl.handle){sessionHandle=rl.handle;res=await send(sessionHandle)}else{res=rl}
+    }
+    setBtnLoading('btn-upload',false,'','Đổi avatar');
+    if(res.ok&&res.code==='done'){if(res.handle)sessionHandle=res.handle;openModal('modal-success');return}
+    if(res.code==='captcha_required'&&res.handle&&res.captcha_image){
+      pendingCapHandle=res.handle;pendingAvatarRetry=true;
+      document.getElementById('captcha-img').src='data:image/png;base64,'+res.captcha_image;
+      document.getElementById('inp-captcha').value='';showErr('captcha-err',null);openModal('modal-captcha');return;
+    }
+    showErr('change-err',res.code||'internal_error');
+  }catch{setBtnLoading('btn-upload',false,'','Đổi avatar');showErr('change-err','network_error')}
+}
+document.getElementById('btn-upload').onclick=doUpload;
+</script>
+</body>
+</html>

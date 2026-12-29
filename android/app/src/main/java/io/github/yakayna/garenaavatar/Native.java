@@ -16,6 +16,22 @@ public final class Native {
 
     public static native byte[] prepareImage(byte[] input);
 
+    public static native byte[] prepareImageCropped(
+            byte[] input,
+            float x,
+            float y,
+            float w,
+            float h,
+            int rotationDegrees,
+            boolean forcePng
+    );
+
+    public static native String login(String account, String password);
+
+    public static native String changeAvatarSession(long handle, byte[] image, String model);
+
+    public static native void logout(long handle);
+
     public static native String changeAvatar(String account, String password, byte[] image, String model);
 
     public static native String continueCaptcha(long handle, String answer);

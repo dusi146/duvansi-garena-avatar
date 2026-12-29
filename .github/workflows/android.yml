@@ -68,13 +68,15 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          SAFE_REF="${GITHUB_REF_NAME//\//-}"
+          echo "APK_REF=$SAFE_REF" >> "$GITHUB_ENV"
           python3 scripts/build_android.py --release \
-            --out "dist/GarenaAvatarChanger-${GITHUB_REF_NAME}.apk"
+            --out "dist/DUVANSI-GarenaAvatar-${SAFE_REF}.apk"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GarenaAvatarChanger-${{ github.ref_name }}
+          name: DUVANSI-GarenaAvatar-${{ env.APK_REF }}
           path: dist/*.apk
           if-no-files-found: error
 
@@ -84,5 +86,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --title "Garena Avatar Changer $GITHUB_REF_NAME" --generate-notes
+            || gh release create "$GITHUB_REF_NAME" --title "DUVANSI Garena Avatar $GITHUB_REF_NAME" --generate-notes
           gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber

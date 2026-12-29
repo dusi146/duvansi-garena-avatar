@@ -1,4 +1,5 @@
-//! UI-facing change flow with pause/resume support for Garena captchas.
+//! UI- and API-facing avatar flow with session login, TTL cleanup, and
+//! pause/resume support for Garena captchas.
 
 use crate::client::{AvatarClient, LoginOutcome};
 use crate::error::{AvatarError, CoreResult};
@@ -9,25 +10,35 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const CAPTCHA_HOST: &str = "captcha.garena.com";
 const CAPTCHA_PORT: u16 = 80;
 const CAPTCHA_PATH_PREFIX: &str = "/image?key=";
 const CAPTCHA_TIMEOUT: Duration = Duration::from_secs(15);
+const SESSION_TTL: Duration = Duration::from_secs(600);
 const MAX_MODEL_BYTES: usize = 32;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SessionKind {
+    Authenticated,
+    LoginCaptcha,
+    ChangeAvatarCaptcha,
+}
 
 struct Session {
     client: AvatarClient,
+    kind: SessionKind,
     image: Vec<u8>,
     model: String,
     captcha_key: String,
+    last_used: Instant,
 }
 
 static SESSIONS: OnceLock<Mutex<HashMap<u64, Session>>> = OnceLock::new();
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 
-/// JSON returned to Android (and usable by any other front end).
+/// JSON returned to Android (and usable by any REST API front end).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChangeResponse {
     pub ok: bool,
@@ -44,6 +55,24 @@ impl ChangeResponse {
             ok: true,
             code: "done".to_string(),
             handle: None,
+            captcha_image: None,
+        }
+    }
+
+    fn done_with_session(handle: u64) -> Self {
+        Self {
+            ok: true,
+            code: "done".to_string(),
+            handle: Some(handle),
+            captcha_image: None,
+        }
+    }
+
+    fn logged_in(handle: u64) -> Self {
+        Self {
+            ok: true,
+            code: "logged_in".to_string(),
+            handle: Some(handle),
             captcha_image: None,
         }
     }
@@ -72,7 +101,67 @@ impl ChangeResponse {
     }
 }
 
-/// Starts a login + avatar-change attempt.
+/// Logs in to Garena and keeps the authenticated session under a handle so the
+/// caller can later invoke [`change_avatar_session`] or [`logout`].
+pub fn login(account: &str, password: &str) -> ChangeResponse {
+    if account.trim().is_empty() || password.is_empty() {
+        return ChangeResponse::error(&AvatarError::InvalidArgument);
+    }
+
+    let mut client = match AvatarClient::new() {
+        Ok(client) => client,
+        Err(error) => return ChangeResponse::error(&error),
+    };
+
+    match client.login(account, password) {
+        Ok(LoginOutcome::LoggedIn) => {
+            let handle = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
+            store_session(
+                handle,
+                Session {
+                    client,
+                    kind: SessionKind::Authenticated,
+                    image: Vec::new(),
+                    model: String::new(),
+                    captcha_key: String::new(),
+                    last_used: Instant::now(),
+                },
+            );
+            ChangeResponse::logged_in(handle)
+        }
+        Ok(LoginOutcome::CaptchaRequired { captcha_key }) => {
+            create_captcha_session(client, SessionKind::LoginCaptcha, &[], "", captcha_key)
+        }
+        Err(error) => ChangeResponse::error(&error),
+    }
+}
+
+/// Changes the avatar on an already-authenticated session handle.
+pub fn change_avatar_session(handle: u64, image: &[u8], model: &str) -> ChangeResponse {
+    if image.is_empty() {
+        return ChangeResponse::error(&AvatarError::InvalidArgument);
+    }
+    let Some(mut session) = take_session(handle) else {
+        return ChangeResponse::error(&AvatarError::InvalidState);
+    };
+    if session.kind != SessionKind::Authenticated {
+        return ChangeResponse::error(&AvatarError::InvalidState);
+    }
+    let model = sanitize_model(model);
+    match session.client.change_avatar(image, &model) {
+        Ok(()) => {
+            session.image.clear();
+            session.model.clear();
+            session.captcha_key.clear();
+            session.last_used = Instant::now();
+            store_session(handle, session);
+            ChangeResponse::done_with_session(handle)
+        }
+        Err(error) => ChangeResponse::error(&error),
+    }
+}
+
+/// Starts a one-shot login + avatar-change attempt.
 ///
 /// A normal result is terminal. If Garena requires a captcha, the response
 /// carries a session handle and the captcha image as base64; call
@@ -90,9 +179,13 @@ pub fn change_avatar(account: &str, password: &str, image: &[u8], model: &str) -
 
     match client.login(account, password) {
         Ok(LoginOutcome::LoggedIn) => finish_avatar_change(client, image, &model),
-        Ok(LoginOutcome::CaptchaRequired { captcha_key }) => {
-            create_captcha_session(client, image, &model, captcha_key)
-        }
+        Ok(LoginOutcome::CaptchaRequired { captcha_key }) => create_captcha_session(
+            client,
+            SessionKind::ChangeAvatarCaptcha,
+            image,
+            &model,
+            captcha_key,
+        ),
         Err(error) => ChangeResponse::error(&error),
     }
 }
@@ -108,13 +201,23 @@ pub fn continue_captcha(handle: u64, answer: &str) -> ChangeResponse {
     };
 
     match session.client.submit_captcha(&session.captcha_key, answer) {
-        Ok(LoginOutcome::LoggedIn) => {
-            finish_avatar_change(session.client, &session.image, &session.model)
-        }
+        Ok(LoginOutcome::LoggedIn) => match session.kind {
+            SessionKind::LoginCaptcha | SessionKind::Authenticated => {
+                session.kind = SessionKind::Authenticated;
+                session.captcha_key.clear();
+                session.last_used = Instant::now();
+                store_session(handle, session);
+                ChangeResponse::logged_in(handle)
+            }
+            SessionKind::ChangeAvatarCaptcha => {
+                finish_avatar_change(session.client, &session.image, &session.model)
+            }
+        },
         Ok(LoginOutcome::CaptchaRequired { captcha_key }) => {
             match fetch_captcha_image(&captcha_key) {
                 Ok(image) => {
                     session.captcha_key = captcha_key;
+                    session.last_used = Instant::now();
                     store_session(handle, session);
                     ChangeResponse::captcha(handle, &image)
                 }
@@ -125,7 +228,12 @@ pub fn continue_captcha(handle: u64, answer: &str) -> ChangeResponse {
     }
 }
 
-/// Drops a pending captcha session and closes its Garena connection.
+/// Drops an authenticated session and closes its Garena connection.
+pub fn logout(handle: u64) {
+    cancel(handle);
+}
+
+/// Drops a pending or authenticated session and closes its Garena connection.
 pub fn cancel(handle: u64) {
     let _ = take_session(handle);
 }
@@ -139,6 +247,7 @@ fn finish_avatar_change(mut client: AvatarClient, image: &[u8], model: &str) -> 
 
 fn create_captcha_session(
     client: AvatarClient,
+    kind: SessionKind,
     image: &[u8],
     model: &str,
     captcha_key: String,
@@ -152,9 +261,11 @@ fn create_captcha_session(
         handle,
         Session {
             client,
+            kind,
             image: image.to_vec(),
             model: model.to_string(),
             captcha_key,
+            last_used: Instant::now(),
         },
     );
     ChangeResponse::captcha(handle, &captcha_image)
@@ -215,12 +326,21 @@ fn lock_sessions() -> MutexGuard<'static, HashMap<u64, Session>> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+fn prune_expired_sessions(map: &mut HashMap<u64, Session>) {
+    let now = Instant::now();
+    map.retain(|_, session| now.saturating_duration_since(session.last_used) < SESSION_TTL);
+}
+
 fn store_session(handle: u64, session: Session) {
-    lock_sessions().insert(handle, session);
+    let mut map = lock_sessions();
+    prune_expired_sessions(&mut map);
+    map.insert(handle, session);
 }
 
 fn take_session(handle: u64) -> Option<Session> {
-    lock_sessions().remove(&handle)
+    let mut map = lock_sessions();
+    prune_expired_sessions(&mut map);
+    map.remove(&handle)
 }
 
 #[cfg(test)]
@@ -233,6 +353,9 @@ mod tests {
             change_avatar("", "password", b"image", "Android"),
             change_avatar("user", "", b"image", "Android"),
             change_avatar("user", "password", &[], "Android"),
+            login("", "password"),
+            login("user", ""),
+            change_avatar_session(1, &[], "Android"),
         ] {
             assert!(!response.ok);
             assert_eq!(response.code, "invalid_argument");
@@ -246,6 +369,10 @@ mod tests {
         assert_eq!(
             ChangeResponse::done().to_json(),
             r#"{"ok":true,"code":"done"}"#
+        );
+        assert_eq!(
+            ChangeResponse::logged_in(7).to_json(),
+            r#"{"ok":true,"code":"logged_in","handle":7}"#
         );
         assert_eq!(
             ChangeResponse::error(&AvatarError::LoginRejected).to_json(),
@@ -273,6 +400,11 @@ mod tests {
     #[test]
     fn cancelling_unknown_handle_is_harmless() {
         cancel(987_654_321);
+        logout(987_654_321);
         assert_eq!(continue_captcha(987_654_321, "abcd").code, "invalid_state");
+        assert_eq!(
+            change_avatar_session(987_654_321, b"img", "Android").code,
+            "invalid_state"
+        );
     }
 }
